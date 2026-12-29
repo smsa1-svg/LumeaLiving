@@ -1035,13 +1035,38 @@
       document.getElementById('combined-body').innerHTML = combinedHTML(state.inventory, quotes, true);
     }
 
+    const isUpcoming = r => { const d = parseDMYDate(r.deliveryDate); return !!d && d > new Date(); };
+    function matchStage(r, f) {
+      if (!f) return true;
+      if (f === '未派達') return stockStage(r) !== '已派達';
+      if (f === '即將派達') return isUpcoming(r);
+      return stockStage(r) === f;
+    }
+    function dateCell(r) {
+      const color = isUpcoming(r) ? '#c2410c;background:#ffedd5' : '#047857;background:#d1fae5';
+      return r.deliveryDate ? `<span style="color:${color};padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap">${escapeHTML(r.deliveryDate)}</span>` : '';
+    }
+    let custFilter = '', custInv = [];
+    function setCustFilter(v) { custFilter = v; document.getElementById('cust-stock').innerHTML = custStockHTML(); }
+    function custStockHTML() {
+      const buttons = [['', 'All'], ['未到倉', 'Not Arrived'], ['未派達', 'Not Delivered'], ['即將派達', 'Arriving Soon'], ['已派達', 'Delivered']].map(([v, label]) =>
+        `<button onclick="setCustFilter('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${custFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${label} (${custInv.filter(r => matchStage(r, v)).reduce((n, r) => n + (Number(r.qty) || 0), 0)})</button>`).join('');
+      const badge = { '未到倉': ['Not Arrived', '#b91c1c;background:#fee2e2'], '在倉': ['In Warehouse', '#1d4ed8;background:#dbeafe'], '已派達': ['Delivered', '#047857;background:#d1fae5'] };
+      const rows = custInv.filter(r => matchStage(r, custFilter)).map(r => {
+        const [label, color] = badge[stockStage(r)];
+        return `<tr>${[r.chinaDate, r.inboundDate, r.cn, r.sku, r.name, r.qty].map(c => `<td>${escapeHTML(c)}</td>`).join('')}<td><span style="color:${color};padding:2px 8px;border-radius:6px;white-space:nowrap">${label}</span></td><td>${dateCell(r)}</td><td>${escapeHTML(r.location)}</td><td>${escapeHTML(r.pod || '-')}</td></tr>`;
+      }).join('') || '<tr><td colspan="10">No records</td></tr>';
+      return `<div class="flex flex-wrap gap-2 mb-2">${buttons}</div><div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'STATUS', 'DELIVERY DATE', 'LOCATION', 'POD'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
     async function showCustomer(out, preview) {
       if (!preview) { document.querySelector('header')?.remove(); document.querySelector('main')?.remove(); }
       const { data, error } = await sb.rpc('wepost_customer_view');
       if (error) return gate(`<p class="mt-24 text-center text-sm">Could not load data. Please try again later. ${out}</p>`);
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
-      gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">Stock &amp; Charges</h1>${out}</div>
-        <h2 class="text-sm font-semibold">Goods &amp; Delivery Charges</h2>${combinedHTML(data.inventory, data.quotes, false)}
+      gate(`<div class="max-w-7xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">Stock &amp; Charges</h1>${out}</div>
+        <h2 class="text-sm font-semibold">Stock</h2><div id="cust-stock">${(custInv = data.inventory, custStockHTML())}</div>
+        ${data.quotes.length ? `<h2 class="text-sm font-semibold">Delivery Charges</h2>${table(['CN', 'MONTH', 'ITEMS', 'DELIVERY (RM)', 'LABOUR (RM)', 'TOTAL (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)]))}` : ''}
         <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div></div>`);
     }
 
@@ -1739,8 +1764,8 @@
         document.getElementById('inv-tbody').closest('table').parentElement.insertAdjacentHTML('beforebegin', '<div id="stage-bar" class="flex flex-wrap gap-2 p-3"></div>');
         bar = document.getElementById('stage-bar');
       }
-      bar.innerHTML = ['', '未到倉', '在倉', '已派達'].map(v => {
-        const qty = state.inventory.filter(r => !v || stockStage(r) === v).reduce((n, r) => n + (Number(r.qty) || 0), 0);
+      bar.innerHTML = ['', '未到倉', '在倉', '即將派達', '已派達'].map(v => {
+        const qty = state.inventory.filter(r => matchStage(r, v)).reduce((n, r) => n + (Number(r.qty) || 0), 0);
         return `<button onclick="setStage('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${stageFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${v || '全部'} (${qty})</button>`;
       }).join('');
     }
@@ -1758,7 +1783,7 @@
 
       const filtered = state.inventory.filter(r => {
         if (cnSel.value && r.cn !== cnSel.value) return false;
-        if (stageFilter && stockStage(r) !== stageFilter) return false;
+        if (!matchStage(r, stageFilter)) return false;
         if (podF === 'YES' && String(r.pod).toUpperCase() !== 'YES') return false;
         if (podF === 'PENDING' && String(r.pod).toUpperCase() === 'YES') return false;
         if (q) return `${r.cn} ${r.sku} ${r.name} ${r.location} ${r.remarks}`.toLowerCase().includes(q);
@@ -1775,7 +1800,7 @@
           <td class="font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHTML(r.sku)}</td>
           <td class="min-w-[180px] text-slate-700">${escapeHTML(r.name)}</td>
           <td class="text-center font-semibold">${escapeHTML(r.qty)}</td>
-          <td class="whitespace-nowrap text-slate-600">${escapeHTML(r.deliveryDate)}</td>
+          <td class="whitespace-nowrap text-slate-600">${dateCell(r)}</td>
           <td class="whitespace-nowrap">${escapeHTML(r.location)}</td>
           <td class="text-center">
             <button onclick="toggleInvPOD('${r.id}')" class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${String(r.pod).toUpperCase() === 'YES' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-400'}">
@@ -2048,6 +2073,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      setCustFilter,
       uploadSigned, openSigned,
       loadInvFile, downloadInvTemplate, openInvImportModal,
       addForCN,
