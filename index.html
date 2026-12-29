@@ -913,14 +913,15 @@
     async function login(e) {
       e.preventDefault();
       const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('lg-email').value, password: document.getElementById('lg-pass').value });
-      if (error) return showToast('Login failed: ' + error.message, 'error');
+      if (error) return showToast('Login failed: wrong email or password, or this email is not registered yet.', 'error');
       initCloud();
     }
     function showRegister() {
       const typed = document.getElementById('lg-email')?.value || '';
       gate(`<form onsubmit="event.preventDefault(); register()" class="max-w-md mx-auto mt-10 bg-white border-2 border-blue-200 rounded-3xl p-8 space-y-4 shadow-lg">
         <h2 class="text-2xl font-bold">Register</h2>
-        <p class="text-base text-slate-600">Enter your email and create a password (at least 8 characters).</p>
+        <p class="text-base text-slate-600">Enter your email and create a password.</p>
+        <p class="text-sm text-slate-500">Password: at least 8 characters, including letters and numbers.</p>
         <p id="lg-msg" role="alert" class="text-base font-semibold text-rose-600"></p>
         <input id="lg-email" type="email" required placeholder="Email" class="w-full border rounded-xl px-4 py-3 text-lg">
         <input id="lg-pass" type="password" required minlength="8" placeholder="New password" class="w-full border rounded-xl px-4 py-3 text-lg">
@@ -933,7 +934,7 @@
       const password = document.getElementById('lg-pass').value;
       const msg = document.getElementById('lg-msg'), btn = document.getElementById('lg-reg');
       const say = t => msg.textContent = t;
-      if (!email.includes('@') || password.length < 8) return say('Please fill in your email and a password of at least 8 characters above.');
+      if (!email.includes('@') || !/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(password)) return say('Please enter your email and a password of at least 8 characters with letters and numbers.');
       btn.disabled = true;
       say('Registering, please wait...');
       try {
@@ -953,7 +954,7 @@
     async function openUsers() {
       const { data, error } = await sb.rpc('wepost_list_users');
       if (error) return showToast('讀取帳號失敗：' + error.message, 'error');
-      const names = { admin: '管理員', customer: '客人', pending: '客人（等待註冊）' };
+      const names = { admin: '管理員', customer: '客人', pending: '客人（等待註冊）', pending_admin: '管理員（等待註冊，24 小時內有效）' };
       document.getElementById('users-modal')?.remove();
       document.body.insertAdjacentHTML('beforeend', `<div id="users-modal" class="no-print fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div class="bg-white rounded-2xl p-5 w-full max-w-lg max-h-[90vh] overflow-auto space-y-3 text-sm">
         <div class="flex justify-between"><h3 class="font-bold">帳號權限</h3><button onclick="document.getElementById('users-modal').remove()">關閉</button></div>
@@ -1009,7 +1010,7 @@
       const { data, error } = await sb.rpc('wepost_list_users');
       const badge = document.getElementById('pending-badge');
       if (error || !badge) return;
-      const list = data.filter(u => !['admin', 'customer', 'pending'].includes(u.role));
+      const list = data.filter(u => !['admin', 'customer', 'pending', 'pending_admin'].includes(u.role));
       badge.textContent = list.length;
       badge.classList.toggle('hidden', !list.length);
       if (list.length > pendingSeen) showToast(`有 ${list.length} 個帳號等待開通：${list.map(u => u.email).join(', ')}`);
