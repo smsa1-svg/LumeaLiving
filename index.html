@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WePost 出貨、DO 與庫存管理系統 | Soft Pastel Edition</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚚</text></svg>">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans TC -->
@@ -360,7 +361,6 @@
             <p class="text-xs text-slate-500 mt-0.5">點擊下方月份卡片，可篩選並展開檢視該月份具體包含哪些 WePost 賬單</p>
           </div>
           <div class="flex items-center gap-2">
-            <label class="text-xs flex items-center gap-1">加價 % <input id="markup-input" type="number" min="0" onchange="saveMarkup(this.value)" class="w-16 border border-slate-200 rounded-lg px-2 py-1"></label>
             <select id="wf-month-filter" onchange="renderWorkflows()" class="px-3 py-2 text-xs sm:text-sm font-medium border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-200">
               <option value="all">全部月份 (All Months)</option>
             </select>
@@ -640,7 +640,7 @@
             <input id="wf-cost" type="number" step="0.01" min="0" oninput="calcWorkflowPreviewPrice()" placeholder="250.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
             <p class="text-[11px] text-emerald-600 font-semibold mt-1">+30% 報價：<span id="wf-price-preview">RM 0.00</span></p>
           </div>
-          <div><label class="block text-xs font-semibold text-slate-600 mb-1">實際給客人費用 (RM)</label><input id="wf-charge" type="number" step="0.01" min="0" placeholder="留空 = 用加價報價" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">實際給客人費用 (RM)</label><input id="wf-charge" type="number" step="0.01" min="0" placeholder="留空 = 用加價報價" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /><button type="button" onclick="applyMarkup()" class="mt-1 text-xs text-blue-600 underline">套用加價後的價格</button></div>
           <div><label class="block text-xs font-semibold text-slate-600 mb-1">人力費 (RM，如有)</label><input id="wf-labor" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -680,6 +680,7 @@
       </div>
       <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
         <button onclick="closeModal('modal-workflow')" class="px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-200 rounded-xl">取消</button>
+        <button type="button" onclick="saveWorkflow(true)" class="px-4 py-2 text-sm font-semibold rounded-xl border border-blue-200 bg-blue-50 text-blue-600">儲存並開 DO</button>
         <button onclick="saveWorkflow()" class="px-5 py-2 text-sm font-semibold bg-blue-500 hover:bg-blue-600 text-white rounded-xl shadow-sm">儲存任務</button>
       </div>
     </div>
@@ -949,7 +950,6 @@
       }
       const { data } = await sb.from('wepost_settings').select('markup').eq('id', 1).maybeSingle();
       if (data) markup = Number(data.markup);
-      document.getElementById('markup-input').value = Math.round((markup - 1) * 100);
       setSyncBadge('synced');
       refreshAllUI();
     }
@@ -1359,12 +1359,18 @@
       openModal('modal-workflow');
     }
 
+    function applyMarkup() {
+      const cost = parseFloat(document.getElementById('wf-cost').value) || 0;
+      if (!cost) return showToast('請先填 WePost 成本', 'error');
+      document.getElementById('wf-charge').value = (cost * markup).toFixed(2);
+    }
+
     function calcWorkflowPreviewPrice() {
       const cost = parseFloat(document.getElementById('wf-cost').value) || 0;
       document.getElementById('wf-price-preview').textContent = `RM ${(cost * markup).toFixed(2)}`;
     }
 
-    async function saveWorkflow() {
+    async function saveWorkflow(openDO) {
       const id = document.getElementById('wf-id').value;
       const cn = document.getElementById('wf-cn').value.trim();
       const name = document.getElementById('wf-name').value.trim();
@@ -1388,6 +1394,7 @@
       await cloudSave('wepost_workflows', data);
       closeModal('modal-workflow');
       showToast('已儲存並同步訂單');
+      if (openDO === true) sendWorkflowToDO(data.id);
     }
 
     async function toggleWfField(id, field, val) {
@@ -1922,6 +1929,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      applyMarkup,
       login, register, logout, previewCustomer, viewCustomerDO, printCustomerDO, saveMarkup, openUsers, saveRole,
       switchTab, switchInvSubTab, openModal, closeModal,
       openWorkflowModal, calcWorkflowPreviewPrice, saveWorkflow, toggleWfField, deleteWorkflow, copyQuoteMessage, sendWorkflowToDO, renderWorkflows,
