@@ -186,6 +186,7 @@
       background-color: #F8FAFC;
     }
     .text-slate-400 { color:#64748b !important; }
+    @media print { body.cust-printing > *:not(#cust-print) { display:none !important; } }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -422,7 +423,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">DELIVERY MUST COMPLETE ON DATED (選填黃色橫幅)</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1"><input id="do-must-on" type="checkbox" onchange="updateDOPreview()"> DELIVERY MUST COMPLETE ON DATED（打勾才顯示）</label>
             <input id="do-must-complete" type="text" oninput="updateDOPreview()" placeholder="e.g. 2026/12/29 (12pm-5pm)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </div>
 
@@ -432,7 +433,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Pick up address (選填，顯示於表格備註列)</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pick up address (選填，只供內部查看，不會印出)</label>
             <input id="do-pickup" type="text" oninput="updateDOPreview()" placeholder="e.g. Marssenger, 84 & 86, Jalan SS 2/55..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </div>
 
@@ -639,6 +640,8 @@
             <input id="wf-cost" type="number" step="0.01" min="0" oninput="calcWorkflowPreviewPrice()" placeholder="250.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
             <p class="text-[11px] text-emerald-600 font-semibold mt-1">+30% 報價：<span id="wf-price-preview">RM 0.00</span></p>
           </div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">實際給客人費用 (RM)</label><input id="wf-charge" type="number" step="0.01" min="0" placeholder="留空 = 用加價報價" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">人力費 (RM，如有)</label><input id="wf-labor" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -887,7 +890,7 @@
     }
     function showLogin() {
       gate(`<form onsubmit="login(event)" class="max-w-xs mx-auto mt-24 bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
-        <h2 class="font-bold">WePost 登入</h2>
+        <h2 class="font-bold">Lumea Living 出貨登入</h2>
         <input id="lg-email" type="email" required placeholder="Email" class="w-full border rounded-xl px-3 py-2 text-sm">
         <input id="lg-pass" type="password" required placeholder="密碼" class="w-full border rounded-xl px-3 py-2 text-sm">
         <button class="w-full bg-blue-500 text-white rounded-xl py-2 text-sm font-semibold">登入</button>
@@ -960,7 +963,7 @@
       if (error || !p) return gate(`<p class="mt-24 text-center text-sm">此帳號尚未開通。 ${out}</p>`);
       if (p.role === 'customer') { await showCustomer(out); return autoSync(() => showCustomer(out)); }
       document.getElementById('gate')?.remove();
-      document.querySelector('header h1').insertAdjacentHTML('afterend', document.getElementById('admin-out') ? '' : `<span id="admin-out">${out} <button onclick="openUsers()" class="text-sm text-blue-600 underline ml-2">帳號權限</button></span>`);
+      document.querySelector('header h1').insertAdjacentHTML('afterend', document.getElementById('admin-out') ? '' : `<span id="admin-out">${out} <button onclick="openUsers()" class="text-sm text-blue-600 underline ml-2">帳號權限</button> <button onclick="previewCustomer()" class="text-sm text-blue-600 underline ml-2">客人畫面</button></span>`);
       await loadAll();
       autoSync(loadAll);
     }
@@ -971,15 +974,31 @@
       setInterval(run, 20000);
     }
 
-    async function showCustomer(out) {
-      document.querySelector('header')?.remove();
-      document.querySelector('main')?.remove();
+    let custDOs = [];
+    function viewCustomerDO(i) {
+      const d = custDOs[i];
+      document.getElementById('cust-do')?.remove();
+      document.body.insertAdjacentHTML('beforeend', `<div id="cust-do" class="no-print fixed inset-0 z-[95] bg-slate-900/50 overflow-auto p-4"><div class="max-w-3xl mx-auto bg-white rounded-2xl p-4"><div class="flex justify-end gap-4 mb-3"><button onclick="printCustomerDO(${i})" class="text-blue-600 underline">列印 / 存 PDF</button><button onclick="document.getElementById('cust-do').remove()">關閉</button></div><div class="do-paper">${generateDOHTML(d)}</div></div></div>`);
+    }
+    function printCustomerDO(i) {
+      document.getElementById('cust-print')?.remove();
+      document.body.insertAdjacentHTML('beforeend', `<div id="cust-print" class="do-paper">${generateDOHTML(custDOs[i])}</div>`);
+      document.body.classList.add('cust-printing');
+      window.print();
+    }
+    async function previewCustomer() {
+      await showCustomer('<button onclick="document.getElementById(\'gate\').remove()" class="text-sm text-blue-600 underline">返回管理員畫面</button>', true);
+    }
+
+    async function showCustomer(out, preview) {
+      if (!preview) { document.querySelector('header')?.remove(); document.querySelector('main')?.remove(); }
       const { data, error } = await sb.rpc('wepost_customer_view');
       if (error) return gate(`<p class="mt-24 text-center text-sm">讀取失敗，請稍後再試。 ${out}</p>`);
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
       gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">庫存與報價</h1>${out}</div>
-        <h2 class="text-sm font-semibold">運費報價</h2>${table(['CN', '月份', '商品', '報價 (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.quote).toFixed(2)]))}
-        <h2 class="text-sm font-semibold">庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}</div>`);
+        <h2 class="text-sm font-semibold">運費報價</h2>${table(['CN', '月份', '商品', '運費 (RM)', '人力費 (RM)', '合計 (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)]))}
+        <h2 class="text-sm font-semibold">庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}
+        <h2 class="text-sm font-semibold">出貨單 DO</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewCustomerDO(${i})" class="text-blue-600 underline shrink-0">檢視</button></div>`).join('') || '<p class="py-3 text-sm">暫無記錄</p>'}</div></div>`);
     }
 
     async function saveMarkup(v) {
@@ -1212,6 +1231,8 @@
     // ==========================================
     // TAB 2: 訂單與財務 + 月份賬單累計看板
     // ==========================================
+    function wfFee(w) { return Number(w.charge) || (Number(w.cost) || 0) * markup; }
+
     function renderWorkflows() {
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
@@ -1227,7 +1248,7 @@
         const billed = items.filter(w => w.billed).length;
         const unbilled = total - billed;
         const costSum = items.reduce((s, w) => s + (parseFloat(w.cost) || 0), 0);
-        const quoteSum = costSum * markup;
+        const quoteSum = items.reduce((s, w) => s + wfFee(w) + (Number(w.labor) || 0), 0);
         const activeCls = monthSelect.value === m ? 'border-blue-400 ring-2 ring-blue-100 bg-blue-50/40' : 'border-slate-200 bg-white';
         return `
           <div onclick="document.getElementById('wf-month-filter').value='${m}'; renderWorkflows();" class="cursor-pointer rounded-2xl border p-4 transition hover:border-blue-300 ${activeCls}">
@@ -1241,7 +1262,7 @@
             </div>
             <div class="text-[11px] text-slate-500 space-y-0.5 pt-2 border-t border-slate-100">
               <div class="flex justify-between"><span>WePost 成本總計</span><span class="font-semibold text-slate-700">RM ${costSum.toFixed(2)}</span></div>
-              <div class="flex justify-between"><span>客戶報價總計 (+${Math.round((markup - 1) * 100)}%)</span><span class="font-bold text-blue-600">RM ${quoteSum.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span>向客收費總計（含人力）</span><span class="font-bold text-blue-600">RM ${quoteSum.toFixed(2)}</span></div>
               <div class="flex justify-between"><span>預估毛利</span><span class="font-semibold text-emerald-600">RM ${(quoteSum - costSum).toFixed(2)}</span></div>
             </div>
           </div>`;
@@ -1264,7 +1285,7 @@
       const el = document.getElementById('workflow-list');
       el.innerHTML = list.length ? list.map(w => {
         const cost = parseFloat(w.cost) || 0;
-        const quote = cost * markup;
+        const quote = wfFee(w);
         return `
           <div class="soft-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
             <div class="space-y-2 flex-1">
@@ -1294,7 +1315,8 @@
             <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 bg-slate-50 lg:bg-transparent p-3 lg:p-0 rounded-xl lg:min-w-[230px]">
               <div class="text-left lg:text-right">
                 <p class="text-[11px] text-slate-400">成本 RM ${cost.toFixed(2)}</p>
-                <p class="text-lg font-bold text-slate-800">報價 RM ${quote.toFixed(2)}</p>
+                <p class="text-lg font-bold text-slate-800">收費 RM ${quote.toFixed(2)}</p>
+                ${Number(w.labor) ? `<p class="text-xs text-slate-600">人力費 RM ${Number(w.labor).toFixed(2)}｜合計 RM ${(quote + Number(w.labor)).toFixed(2)}</p>` : ''}
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button onclick="copyQuoteMessage('${w.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">複製報價</button>
@@ -1316,6 +1338,8 @@
         document.getElementById('wf-cn').value = w.cn || '';
         document.getElementById('wf-month').value = w.month || getCurrentMonth();
         document.getElementById('wf-cost').value = w.cost || '';
+        document.getElementById('wf-charge').value = w.charge || '';
+        document.getElementById('wf-labor').value = w.labor || '';
         document.getElementById('wf-name').value = w.name || '';
         document.getElementById('wf-phone').value = w.phone || '';
         document.getElementById('wf-address').value = w.address || '';
@@ -1326,7 +1350,7 @@
         document.getElementById('wf-bill-ref').value = w.billRef || '';
       } else {
         document.getElementById('wf-modal-title').textContent = '新增出貨任務';
-        ['wf-cn', 'wf-cost', 'wf-name', 'wf-phone', 'wf-address', 'wf-items', 'wf-notes', 'wf-bill-ref'].forEach(f => document.getElementById(f).value = '');
+        ['wf-cn', 'wf-charge', 'wf-labor', 'wf-cost', 'wf-name', 'wf-phone', 'wf-address', 'wf-items', 'wf-notes', 'wf-bill-ref'].forEach(f => document.getElementById(f).value = '');
         document.getElementById('wf-month').value = getCurrentMonth();
         document.getElementById('wf-confirmed').checked = false;
         document.getElementById('wf-billed').checked = false;
@@ -1350,6 +1374,8 @@
         cn,
         month: document.getElementById('wf-month').value || getCurrentMonth(),
         cost: parseFloat(document.getElementById('wf-cost').value) || 0,
+        charge: parseFloat(document.getElementById('wf-charge').value) || 0,
+        labor: parseFloat(document.getElementById('wf-labor').value) || 0,
         name,
         phone: document.getElementById('wf-phone').value.trim(),
         address: document.getElementById('wf-address').value.trim(),
@@ -1377,7 +1403,7 @@
     function copyQuoteMessage(id) {
       const w = state.workflows.find(x => x.id === id);
       if (!w) return;
-      const quote = ((parseFloat(w.cost) || 0) * markup).toFixed(2);
+      const quote = (wfFee(w) + (Number(w.labor) || 0)).toFixed(2);
       const msg = `您好 / Hi ${w.name},\n\n請確認以下配送資訊與運費報價：\nRef / CN: ${w.cn}\n收件地址: ${w.address}\n聯絡電話: ${w.phone}\n商品明細: ${w.items || '-'}\n安排運費報價: RM ${quote}\n\n請問以上資料正確，是否可以安排出貨呢？謝謝！\nPlease confirm if the details above are correct so we can proceed to arrange delivery. Thank you!`;
       const ta = document.createElement('textarea');
       ta.value = msg;
@@ -1396,6 +1422,7 @@
       clearDOForm();
       document.getElementById('do-ref').value = w.cn || '';
       document.getElementById('do-must-complete').value = ((w.notes || '').match(/\d{4}\/\d{1,2}\/\d{1,2}.*/) || [''])[0];
+      document.getElementById('do-must-on').checked = !!document.getElementById('do-must-complete').value;
       document.getElementById('do-deliver-to').value = `${w.name}\n${w.address}\n${w.phone ? 'Tel: ' + w.phone : ''}`.trim();
       if (w.items) doItems = w.items.split(/[,，\n]+/).map(t => t.trim()).filter(Boolean).map(t => {
         const m = t.match(/^(.*?)\s*[x×*]\s*(\d+)$/i);
@@ -1430,28 +1457,35 @@
     function addDOItemRow() { doItems.push({ desc: '', mark: '', qty: 1 }); renderDOItemsEditor(); updateDOPreview(); }
     function removeDOItemRow(i) { doItems.splice(i, 1); if (!doItems.length) doItems.push({ desc: '', mark: '', qty: 1 }); renderDOItemsEditor(); updateDOPreview(); }
 
+    let lastPrintRef = '', savedTitle = '';
+    window.addEventListener('beforeprint', () => {
+      const ref = String(lastPrintRef || '').split('/').map(x => x.trim()).filter(Boolean).join('-');
+      if (!ref) return;
+      savedTitle = document.title;
+      document.title = `DO_${ref}_Lumea`;
+    });
+    window.addEventListener('afterprint', () => { if (savedTitle) document.title = savedTitle; savedTitle = ''; document.getElementById('cust-print')?.remove(); document.body.classList.remove('cust-printing'); });
+
     function generateDOHTML(data) {
       const items = data.items || [];
       const totalQty = items.reduce((s, it) => s + (parseInt(it.qty) || 0), 0);
-      const minRows = Math.max(5, items.length + (data.pickup ? 1 : 0));
+      const minRows = Math.max(5, items.length);
       let rowsHTML = '';
       for (let i = 0; i < minRows; i++) {
         const it = items[i];
         if (it) {
           rowsHTML += `<tr><td style="text-align:center; width:44px;">${i + 1}</td><td>${escapeHTML(it.desc)}</td><td style="width:165px;">${escapeHTML(it.mark)}</td><td style="text-align:center; width:72px;">${escapeHTML(it.qty)}</td></tr>`;
-        } else if (i === minRows - 1 && data.pickup) {
-          rowsHTML += `<tr><td style="text-align:center;">${i + 1}</td><td colspan="3" style="font-size:11.5px; color:#334155;"><strong>Pick up address:</strong> ${escapeHTML(data.pickup)}</td></tr>`;
         } else {
           rowsHTML += `<tr><td style="text-align:center; height:28px;">${i + 1}</td><td></td><td></td><td></td></tr>`;
         }
       }
-      const banner = data.mustComplete ? `<div class="do-banner" style="background:#fef08a; border:1.5px solid #ca8a04; text-align:center; font-weight:bold; font-size:13px; padding:6px 10px; margin-bottom:14px;">DELIVERY MUST COMPLETE ON DATED ${escapeHTML(data.mustComplete)}</div>` : '';
+      const must = (data.mustOn ?? !!data.mustComplete) ? `<span style="float:right; color:#dc2626; font-weight:bold; font-size:12px;">DELIVERY MUST COMPLETE ON DATED ${escapeHTML(data.mustComplete || '')}</span>` : '';
+      lastPrintRef = data.ref;
       return `
         <div style="text-align:center; margin-bottom:14px;"><h1 style="font-size:23px; font-weight:bold; letter-spacing:1.5px; margin:0;">DELIVERY ORDER</h1></div>
-        ${banner}
         <table style="width:100%; font-size:13px; border-collapse:collapse; margin-bottom:12px;">
           <tr><td style="width:130px; font-weight:bold; padding:3px 0;">DO/tracking Ref</td><td style="width:12px;">:</td><td style="font-weight:bold;">${escapeHTML(data.ref)}</td></tr>
-          <tr><td style="font-weight:bold; padding:3px 0;">Date</td><td>:</td><td>${escapeHTML(data.date)}</td></tr>
+          <tr><td style="font-weight:bold; padding:3px 0;">Date</td><td>:</td><td>${escapeHTML(data.date)}${must}</td></tr>
           <tr><td style="font-weight:bold; padding:3px 0; vertical-align:top;">Deliver to</td><td style="vertical-align:top;">:</td><td style="white-space:pre-line; line-height:1.45;">${escapeHTML(data.deliverTo)}</td></tr>
         </table>
         <table class="do-table">
@@ -1473,6 +1507,7 @@
       document.getElementById('do-live-preview').innerHTML = generateDOHTML({
         ref: document.getElementById('do-ref').value,
         date: document.getElementById('do-date').value,
+        mustOn: document.getElementById('do-must-on').checked,
         mustComplete: document.getElementById('do-must-complete').value,
         deliverTo: document.getElementById('do-deliver-to').value,
         pickup: document.getElementById('do-pickup').value,
@@ -1489,6 +1524,7 @@
         id: currentEditingDOId || 'do-' + Date.now(),
         ref,
         date: document.getElementById('do-date').value.trim() || getTodayFormatted(),
+        mustOn: document.getElementById('do-must-on').checked,
         mustComplete: document.getElementById('do-must-complete').value.trim(),
         deliverTo,
         pickup: document.getElementById('do-pickup').value.trim(),
@@ -1509,6 +1545,7 @@
       document.getElementById('do-ref').value = '';
       document.getElementById('do-date').value = getTodayFormatted();
       document.getElementById('do-must-complete').value = '';
+      document.getElementById('do-must-on').checked = false;
       document.getElementById('do-deliver-to').value = '';
       document.getElementById('do-pickup').value = '';
       doItems = [{ desc: '', mark: '', qty: 1 }];
@@ -1516,7 +1553,17 @@
       updateDOPreview();
     }
 
+    function renderDocsDOs() {
+      let box = document.getElementById('docs-do-list');
+      if (!box) {
+        document.getElementById('subtab-btn-docs').parentElement.insertAdjacentHTML('afterend', '<details id="docs-do-list" class="soft-card rounded-2xl p-4 text-sm"></details>');
+        box = document.getElementById('docs-do-list');
+      }
+      box.innerHTML = `<summary class="font-semibold cursor-pointer">已保存的 DO (${state.savedDOs.length})</summary>` + state.savedDOs.map(d => `<div class="flex justify-between gap-2 py-2 border-t border-slate-100"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewSavedDO('${d.id}')" class="text-blue-600 underline shrink-0">檢視/列印</button></div>`).join('');
+    }
+
     function renderSavedDOs() {
+      renderDocsDOs();
       const q = (document.getElementById('saved-do-search').value || '').toLowerCase();
       const filtered = state.savedDOs.filter(d => !q || `${d.ref} ${d.date} ${d.deliverTo} ${(d.items || []).map(i => i.desc + ' ' + i.mark).join(' ')}`.toLowerCase().includes(q));
       const grid = document.getElementById('saved-dos-grid');
@@ -1567,6 +1614,7 @@
       document.getElementById('do-ref').value = d.ref || '';
       document.getElementById('do-date').value = d.date || getTodayFormatted();
       document.getElementById('do-must-complete').value = d.mustComplete || '';
+      document.getElementById('do-must-on').checked = d.mustOn ?? !!d.mustComplete;
       document.getElementById('do-deliver-to').value = d.deliverTo || '';
       document.getElementById('do-pickup').value = d.pickup || '';
       doItems = (d.items || []).map(it => ({ ...it }));
@@ -1874,7 +1922,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
-      login, register, logout, saveMarkup, openUsers, saveRole,
+      login, register, logout, previewCustomer, viewCustomerDO, printCustomerDO, saveMarkup, openUsers, saveRole,
       switchTab, switchInvSubTab, openModal, closeModal,
       openWorkflowModal, calcWorkflowPreviewPrice, saveWorkflow, toggleWfField, deleteWorkflow, copyQuoteMessage, sendWorkflowToDO, renderWorkflows,
       addDOItemRow, removeDOItemRow, updateDOPreview, saveCurrentDO, printDO, clearDOForm,
