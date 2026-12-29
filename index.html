@@ -188,6 +188,22 @@
     }
     .text-slate-400 { color:#64748b !important; }
     @media print { body.cust-printing > *:not(#cust-print) { display:none !important; } }
+
+    /* 手機版面 */
+    @media screen and (max-width: 640px) {
+      body { padding-bottom: 72px; }
+      input:not([type="checkbox"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+      [id^="modal-"] { padding: 8px !important; }
+      [id^="modal-"] > div { max-height: 94vh; overflow-y: auto; }
+      [id^="modal-"] .grid { grid-template-columns: 1fr !important; }
+      .inv-table, .inv-table tbody, .inv-table tr, .inv-table td { display: block; width: 100%; min-width: 0 !important; }
+      .inv-table thead { display: none; }
+      .inv-table tr { border-bottom: 8px solid #EFF6FF; padding: 6px 0; }
+      .inv-table td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0 !important; padding: 4px 12px !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; }
+      .inv-table td[data-label]::before { content: attr(data-label); font-size: 11px; font-weight: 700; color: #64748B; text-align: left; flex-shrink: 0; }
+      .do-paper { padding: 14px 10px !important; font-size: 11px; overflow-x: auto; }
+      .do-table th, .do-table td { padding: 4px !important; width: auto !important; overflow-wrap: anywhere; }
+    }
   </style>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -2250,6 +2266,15 @@
       openDocModal, saveDocument, renderDocuments, previewUploadedDoc, deleteDocument,
       quickMarkPOD, quickSendInvToDO
     });
+
+    // 手機版：表格每格帶上欄位名稱
+    function labelCells() {
+      document.querySelectorAll('.inv-table').forEach(t => {
+        const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim());
+        t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && td.colSpan === 1) td.dataset.label = heads[i]; }));
+      });
+    }
+    new MutationObserver(labelCells).observe(document.body, { childList: true, subtree: true });
 
     // 啟動
     document.getElementById('do-date').value = getTodayFormatted();
