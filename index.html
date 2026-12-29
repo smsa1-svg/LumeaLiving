@@ -997,7 +997,8 @@
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
       gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">庫存與報價</h1>${out}</div>
         <h2 class="text-sm font-semibold">運費報價</h2>${table(['CN', '月份', '商品', '運費 (RM)', '人力費 (RM)', '合計 (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)]))}
-        <h2 class="text-sm font-semibold">庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}
+        <h2 class="text-sm font-semibold">未到倉</h2>${table(['CN', 'SKU', '產品', 'QTY'], data.inventory.filter(r => stockStage(r) === '未到倉').map(r => [r.cn, r.sku, r.name, r.qty]))}
+        <h2 class="text-sm font-semibold">全部庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}
         <h2 class="text-sm font-semibold">出貨單 DO</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewCustomerDO(${i})" class="text-blue-600 underline shrink-0">檢視</button></div>`).join('') || '<p class="py-3 text-sm">暫無記錄</p>'}</div></div>`);
     }
 
@@ -1661,7 +1662,27 @@
     // ==========================================
     // TAB 5: 庫存記錄表 & 文件附件中心
     // ==========================================
+    let stageFilter = '';
+    function stockStage(r) {
+      const passed = v => { const d = parseDMYDate(v); return d && d <= new Date(); };
+      if (passed(r.deliveryDate)) return '已派達';
+      return passed(r.inboundDate) ? '在倉' : '未到倉';
+    }
+    function setStage(v) { stageFilter = v; renderInventory(); }
+    function renderStageBar() {
+      let bar = document.getElementById('stage-bar');
+      if (!bar) {
+        document.getElementById('inv-tbody').closest('table').parentElement.insertAdjacentHTML('beforebegin', '<div id="stage-bar" class="flex flex-wrap gap-2 p-3"></div>');
+        bar = document.getElementById('stage-bar');
+      }
+      bar.innerHTML = ['', '未到倉', '在倉', '已派達'].map(v => {
+        const qty = state.inventory.filter(r => !v || stockStage(r) === v).reduce((n, r) => n + (Number(r.qty) || 0), 0);
+        return `<button onclick="setStage('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${stageFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${v || '全部'} (${qty})</button>`;
+      }).join('');
+    }
+
     function renderInventory() {
+      renderStageBar();
       const cnSel = document.getElementById('inv-filter-cn');
       const prevCN = cnSel.value;
       const cns = [...new Set(state.inventory.map(r => r.cn).filter(Boolean))];
@@ -1673,6 +1694,7 @@
 
       const filtered = state.inventory.filter(r => {
         if (cnSel.value && r.cn !== cnSel.value) return false;
+        if (stageFilter && stockStage(r) !== stageFilter) return false;
         if (podF === 'YES' && String(r.pod).toUpperCase() !== 'YES') return false;
         if (podF === 'PENDING' && String(r.pod).toUpperCase() === 'YES') return false;
         if (q) return `${r.cn} ${r.sku} ${r.name} ${r.location} ${r.remarks}`.toLowerCase().includes(q);
@@ -1929,6 +1951,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      setStage,
       applyMarkup,
       login, register, logout, previewCustomer, viewCustomerDO, printCustomerDO, saveMarkup, openUsers, saveRole,
       switchTab, switchInvSubTab, openModal, closeModal,
