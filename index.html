@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WePost 出貨、DO 與庫存管理系統 | Soft Pastel Edition</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pastel: {
+              bg: '#F8FAFC',
+              card: '#FFFFFF',
+              border: '#E2E8F0',
+              blue: '#60A5FA',
+              'blue-dark': '#2563EB',
+              'blue-soft': '#EFF6FF',
+              mint: '#34D399',
+              'mint-dark': '#059669',
+              'mint-soft': '#ECFDF5',
+              amber: '#FBBF24',
+              'amber-dark': '#D97706',
+              'amber-soft': '#FFFBEB',
+              rose: '#FB7185',
+              'rose-dark': '#E11D48',
+              'rose-soft': '#FFF1F2',
+            }
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #F8FAFC;
+      color: #334155;
+    }
+
+    /* 柔和陰影與過渡 */
+    .soft-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .soft-card:hover {
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    /* 隱藏橫向滾動條但保留功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* DO A4 預覽樣式 (標準列印格式) */
+    .do-paper {
+      background: #FFFFFF;
+      color: #111827;
+      font-family: Arial, Helvetica, sans-serif;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      border: 1px solid #E2E8F0;
+      width: 100%;
+      max-width: 794px;
+      margin: 0 auto;
+      padding: 36px 40px;
+      box-sizing: border-box;
+      line-height: 1.4;
+    }
+
+    .do-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      margin-bottom: 16px;
+    }
+
+    .do-table th,
+    .do-table td {
+      border: 1px solid #1E293B;
+      padding: 7px 9px;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    .do-table th {
+      background-color: #F8FAFC;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .do-comment-box {
+      border: 1px solid #1E293B;
+      min-height: 92px;
+      padding: 8px 10px;
+      margin-top: 12px;
+      margin-bottom: 22px;
+    }
+
+    .do-comment-line {
+      border-bottom: 1px solid #CBD5E1;
+      height: 22px;
+    }
+
+    /* 列印專用 CSS */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area-wrapper {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .do-paper {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        padding: 8px 12px !important;
+        margin: 0 !important;
+      }
+      .do-table th {
+        background-color: #F1F5F9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .do-banner {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    /* 柔和霧藍色庫存表格 */
+    .inv-table th {
+      background-color: #EFF6FF;
+      color: #1E40AF;
+      font-weight: 600;
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      border-bottom: 1px solid #BFDBFE;
+      border-right: 1px solid #E2E8F0;
+      padding: 11px 12px;
+    }
+    .inv-table th:last-child {
+      border-right: none;
+    }
+    .inv-table td {
+      border-bottom: 1px solid #F1F5F9;
+      border-right: 1px solid #F8FAFC;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+    .inv-table tbody tr:hover {
+      background-color: #F8FAFC;
+    }
+    .text-slate-400 { color:#64748b !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast 通知訊息容器 -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- 頂部導覽列 (柔和淡色系 + 膠囊式 Pill 導覽) -->
+  <header class="no-print bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
+        <!-- Logo & 標題 -->
+        <div class="flex items-center justify-between lg:justify-start gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-500 border border-blue-100 flex items-center justify-center shrink-0">
+              <i data-lucide="package-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">WePost 出貨與庫存管理</h1>
+              <p class="text-[11px] text-slate-400">Shipping · Monthly Finance · DO · Inventory &amp; Docs</p>
+            </div>
+          </div>
+
+          <!-- 手機版同步狀態 -->
+          <div class="lg:hidden flex items-center gap-1.5">
+            <span id="sync-badge-mobile" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> 連線中...
+            </span>
+          </div>
+        </div>
+
+        <!-- 膠囊式 5 大分頁導覽 -->
+        <nav class="flex overflow-x-auto gap-1.5 py-1 no-scrollbar" id="main-tabs">
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full transition flex items-center gap-1.5">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> 總覽與提醒
+          </button>
+          <button onclick="switchTab('workflow')" data-tab="workflow" class="tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full transition flex items-center gap-1.5">
+            <i data-lucide="receipt" class="w-4 h-4"></i> 訂單與財務
+            <span id="badge-wf-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/70 text-slate-600">0</span>
+          </button>
+          <button onclick="switchTab('do-gen')" data-tab="do-gen" class="tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full transition flex items-center gap-1.5">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i> DO 生成器
+          </button>
+          <button onclick="switchTab('saved-dos')" data-tab="saved-dos" class="tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full transition flex items-center gap-1.5">
+            <i data-lucide="folder-open" class="w-4 h-4"></i> 已保存 DO
+            <span id="badge-dos-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/70 text-slate-600">0</span>
+          </button>
+          <button onclick="switchTab('inventory')" data-tab="inventory" class="tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full transition flex items-center gap-1.5">
+            <i data-lucide="boxes" class="w-4 h-4"></i> 庫存與文件
+            <span id="badge-inv-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/70 text-slate-600">0</span>
+          </button>
+        </nav>
+
+        <!-- 桌面版同步狀態標籤 -->
+        <div class="hidden lg:flex items-center gap-2">
+          <span id="sync-badge-desktop" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> 雲端連線中...
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: 總覽與提醒 (Dashboard & Reminders)   -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="tab-panel no-print space-y-6">
+      <!-- 歡迎橫幅 -->
+      <div class="soft-card rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-1">Dashboard Overview</p>
+          <h2 class="text-xl font-bold text-slate-800">早安！今天也要順利安排每一筆出貨 ✨</h2>
+          <p class="text-sm text-slate-500 mt-1">系統基準日期：<span id="today-display" class="font-semibold text-slate-700"></span> · 所有資料與文件皆透過雲端即時同步</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openWorkflowModal()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> 新增出貨任務
+          </button>
+          <button onclick="switchTab('do-gen')" class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+            <i data-lucide="file-text" class="w-4 h-4 text-blue-500"></i> 開立 DO 單
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 大統計卡片 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="soft-card rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">即將派達 (3天內/今日)</p>
+            <p id="dash-stat-upcoming" class="text-2xl sm:text-3xl font-bold text-rose-500 mt-1.5">0</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-400 flex items-center justify-center">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="soft-card rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">待出貨訂單/庫存</p>
+            <p id="dash-stat-pending-ship" class="text-2xl sm:text-3xl font-bold text-amber-500 mt-1.5">0</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-400 flex items-center justify-center">
+            <i data-lucide="clock" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="soft-card rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">財務待收 WePost 賬單</p>
+            <p id="dash-stat-unbilled" class="text-2xl sm:text-3xl font-bold text-blue-500 mt-1.5">0</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-400 flex items-center justify-center">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="soft-card rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">已保存 DO 總數</p>
+            <p id="dash-stat-dos" class="text-2xl sm:text-3xl font-bold text-emerald-500 mt-1.5">0</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="folder-check" class="w-5 h-5"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- 提醒雙欄區塊 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- 左：今日 / 未來 3 天即將派達提醒 -->
+        <div class="soft-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-5 py-4 bg-rose-50/70 border-b border-rose-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+              <h3 class="text-sm font-bold text-slate-800">今日 / 未來 3 天即將派達（尚未 POD 簽收）</h3>
+            </div>
+            <span id="upcoming-count-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-rose-500 border border-rose-200">0</span>
+          </div>
+          <div id="dash-upcoming-list" class="p-4 space-y-3 flex-1 max-h-[380px] overflow-y-auto">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 右：待出貨訂單提醒 -->
+        <div class="soft-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-5 py-4 bg-amber-50/70 border-b border-amber-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <h3 class="text-sm font-bold text-slate-800">待出貨訂單 / 尚未安排派達日</h3>
+            </div>
+            <span id="pending-ship-count-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-amber-600 border border-amber-200">0</span>
+          </div>
+          <div id="dash-pending-list" class="p-4 space-y-3 flex-1 max-h-[380px] overflow-y-auto">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: 訂單與財務 (Workflow & Monthly)      -->
+    <!-- ========================================== -->
+    <section id="tab-workflow" class="tab-panel hidden no-print space-y-6">
+      <!-- 月份賬單累計看板 -->
+      <div class="soft-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="calendar-range" class="w-5 h-5 text-blue-500"></i> 月份賬單累計看板 (Monthly Finance Summary)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">點擊下方月份卡片，可篩選並展開檢視該月份具體包含哪些 WePost 賬單</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs flex items-center gap-1">加價 % <input id="markup-input" type="number" min="0" onchange="saveMarkup(this.value)" class="w-16 border border-slate-200 rounded-lg px-2 py-1"></label>
+            <select id="wf-month-filter" onchange="renderWorkflows()" class="px-3 py-2 text-xs sm:text-sm font-medium border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-200">
+              <option value="all">全部月份 (All Months)</option>
+            </select>
+            <button onclick="openWorkflowModal()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> 新增訂單
+            </button>
+          </div>
+        </div>
+
+        <!-- 月份彙總卡片列 -->
+        <div id="monthly-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- JS 動態渲染 -->
+        </div>
+      </div>
+
+      <!-- 搜尋與狀態篩選列 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input id="wf-search" type="text" oninput="renderWorkflows()" placeholder="搜尋 CN、客戶名稱、電話、地址、賬單編號..." class="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+        <select id="wf-filter" onchange="renderWorkflows()" class="px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-200">
+          <option value="all">全部狀態</option>
+          <option value="unconfirmed">待客人確認報價</option>
+          <option value="confirmed">客人已確認</option>
+          <option value="unbilled">財務未收 WePost 賬單</option>
+          <option value="billed">財務已收 WePost 賬單</option>
+        </select>
+      </div>
+
+      <!-- 訂單任務列表 -->
+      <div id="workflow-list" class="space-y-3.5">
+        <!-- JS 動態渲染 -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: DO 生成器 (DO Generator)             -->
+    <!-- ========================================== -->
+    <section id="tab-do-gen" class="tab-panel hidden">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <!-- 左側表單編輯器 (列印時隱藏) -->
+        <div class="no-print xl:col-span-5 soft-card rounded-2xl p-5 sm:p-6 space-y-4 sticky top-24">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="file-edit" class="w-4 h-4 text-blue-500"></i> DO 單資料編輯
+            </h2>
+            <span id="do-editing-indicator" class="hidden text-[11px] bg-amber-50 text-amber-600 border border-amber-200 px-2.5 py-0.5 rounded-full font-semibold">編輯已保存 DO 中</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">DO / Tracking Ref <span class="text-rose-400">*</span></label>
+              <input id="do-ref" type="text" oninput="updateDOPreview()" placeholder="e.g. SHOW001319" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date (日期)</label>
+              <input id="do-date" type="text" oninput="updateDOPreview()" placeholder="YYYY/MM/DD" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">DELIVERY MUST COMPLETE ON DATED (選填黃色橫幅)</label>
+            <input id="do-must-complete" type="text" oninput="updateDOPreview()" placeholder="e.g. 2026/12/29 (12pm-5pm)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Deliver to (收件公司、地址與聯絡電話) <span class="text-rose-400">*</span></label>
+            <textarea id="do-deliver-to" rows="4" oninput="updateDOPreview()" placeholder="LUMEA LIVING SDN BHD&#10;84 & 86, Jalan SS 2/55, SS 2, 47300, PJ, Selangor&#10;PIC : Amir Haziq / 013-338 9105" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pick up address (選填，顯示於表格備註列)</label>
+            <input id="do-pickup" type="text" oninput="updateDOPreview()" placeholder="e.g. Marssenger, 84 & 86, Jalan SS 2/55..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+
+          <!-- 商品明細 -->
+          <div class="pt-3 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <label class="text-xs font-bold text-slate-700">商品明細 (Items)</label>
+              <div class="flex gap-1.5">
+                <button onclick="openInvPickerModal()" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                  <i data-lucide="boxes" class="w-3.5 h-3.5"></i> 從庫存挑選
+                </button>
+                <button onclick="addDOItemRow()" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增列
+                </button>
+              </div>
+            </div>
+            <div id="do-items-editor" class="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+              <!-- JS 動態渲染 -->
+            </div>
+          </div>
+
+          <!-- 操作按鈕 -->
+          <div class="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button onclick="saveCurrentDO()" class="col-span-2 sm:col-span-1 px-3 py-2.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="cloud-upload" class="w-4 h-4"></i> 保存 DO
+            </button>
+            <button onclick="printDO()" class="px-3 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> 列印 / PDF
+            </button>
+            <button onclick="clearDOForm()" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 清空
+            </button>
+          </div>
+        </div>
+
+        <!-- 右側即時 A4 預覽 (列印保留區) -->
+        <div id="print-area-wrapper" class="xl:col-span-7">
+          <div class="no-print flex items-center justify-between mb-2.5 px-1">
+            <span class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i> 即時 A4 預覽 (Live A4 Preview)
+            </span>
+            <span class="text-xs text-slate-400">列印時將自動隱藏介面，只輸出標準 A4 紙張</span>
+          </div>
+          <div id="do-live-preview" class="do-paper rounded-xl">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: 已保存 DO (Saved DOs)                -->
+    <!-- ========================================== -->
+    <section id="tab-saved-dos" class="tab-panel hidden no-print space-y-5">
+      <div class="soft-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input id="saved-do-search" type="text" oninput="renderSavedDOs()" placeholder="搜尋 Ref、收件地址、日期或商品名稱..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+        <button onclick="clearDOForm(); switchTab('do-gen');" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> 建立新 DO 單
+        </button>
+      </div>
+
+      <div id="saved-dos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- JS 動態渲染 -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: 庫存與文件 (Inventory & Documents)   -->
+    <!-- ========================================== -->
+    <section id="tab-inventory" class="tab-panel hidden no-print space-y-6">
+      <!-- 子切換按鈕 -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <button onclick="switchInvSubTab('table')" id="subtab-btn-table" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 transition flex items-center gap-1.5">
+          <i data-lucide="table" class="w-4 h-4"></i> 庫存記錄表 (Inventory)
+        </button>
+        <button onclick="switchInvSubTab('docs')" id="subtab-btn-docs" class="px-4 py-2 text-sm font-semibold rounded-xl bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5">
+          <i data-lucide="paperclip" class="w-4 h-4"></i> 文件與附件中心 (Documents)
+          <span id="badge-docs-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+      </div>
+
+      <!-- 子區塊 A: 庫存記錄表 -->
+      <div id="inv-sub-table" class="space-y-4">
+        <!-- 工具列 -->
+        <div class="soft-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <div class="relative flex-1 min-w-[200px] max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="inv-search" type="text" oninput="renderInventory()" placeholder="搜尋 CN、SKU、產品名稱、地點..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+            </div>
+            <select id="inv-filter-cn" onchange="renderInventory()" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="">所有 CN</option>
+            </select>
+            <select id="inv-filter-pod" onchange="renderInventory()" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="">所有 POD 狀態</option>
+              <option value="YES">已簽收 (YES)</option>
+              <option value="PENDING">未簽收 / 待配送</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="sendSelectedInventoryToDO()" id="btn-inv-to-do" class="hidden px-3 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="file-output" class="w-3.5 h-3.5"></i> 勾選項目轉 DO (<span id="inv-selected-count">0</span>)
+            </button>
+            <button onclick="openInvImportModal()" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> 匯入 CSV / Excel 貼上
+            </button>
+            <button onclick="exportInventoryCSV()" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 CSV
+            </button>
+            <button onclick="openInvModal()" class="px-3.5 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增庫存
+            </button>
+          </div>
+        </div>
+
+        <!-- 庫存表格 -->
+        <div class="soft-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full inv-table border-collapse text-left">
+              <thead>
+                <tr>
+                  <th class="w-10 text-center">
+                    <input type="checkbox" id="inv-select-all" onchange="toggleSelectAllInv(this)" class="rounded border-blue-300 cursor-pointer" />
+                  </th>
+                  <th>CHINA JOB DATE</th>
+                  <th>SUBANG INBOUND</th>
+                  <th>CN</th>
+                  <th>SKU</th>
+                  <th>PRODUCT NAME</th>
+                  <th class="text-center">QTY</th>
+                  <th>DELIVERY DATE</th>
+                  <th>LOCATION</th>
+                  <th class="text-center">POD</th>
+                  <th>REMARKS</th>
+                  <th class="text-center w-20">操作</th>
+                </tr>
+              </thead>
+              <tbody id="inv-tbody" class="bg-white">
+                <!-- JS 動態渲染 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子區塊 B: 文件與附件中心 -->
+      <div id="inv-sub-docs" class="hidden space-y-4">
+        <div class="soft-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <div class="relative flex-1 min-w-[200px] max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="doc-search" type="text" oninput="renderDocuments()" placeholder="搜尋文件名稱、CN 單號、備註..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+            </div>
+            <select id="doc-type-filter" onchange="renderDocuments()" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="">所有類型</option>
+              <option value="WePost 賬單">WePost 賬單</option>
+              <option value="POD 簽收單">POD 簽收單</option>
+              <option value="DO 檔案">DO 檔案</option>
+              <option value="報價單">報價單</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <button onclick="openDocModal()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5">
+            <i data-lucide="file-plus" class="w-4 h-4"></i> 上傳文件 / 新增連結
+          </button>
+        </div>
+
+        <div id="docs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- JS 動態渲染 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODALS (對話框群)                           -->
+  <!-- ========================================== -->
+
+  <!-- Modal 1: 新增/編輯訂單與財務任務 -->
+  <div id="modal-workflow" class="no-print fixed inset-0 z-50 hidden bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 id="wf-modal-title" class="text-base font-bold text-slate-800">新增出貨任務</h3>
+        <button onclick="closeModal('modal-workflow')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <input type="hidden" id="wf-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">CN / Tracking Ref <span class="text-rose-400">*</span></label>
+            <input id="wf-cn" type="text" placeholder="SHOW001319" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">賬單歸屬月份</label>
+            <input id="wf-month" type="month" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">WePost 成本 (RM)</label>
+            <input id="wf-cost" type="number" step="0.01" min="0" oninput="calcWorkflowPreviewPrice()" placeholder="250.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+            <p class="text-[11px] text-emerald-600 font-semibold mt-1">+30% 報價：<span id="wf-price-preview">RM 0.00</span></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">客戶 / 收件人姓名 <span class="text-rose-400">*</span></label>
+            <input id="wf-name" type="text" placeholder="Ibath / Wincent" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">聯絡電話 (Tel)</label>
+            <input id="wf-phone" type="text" placeholder="017 303 8088" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">收件地址</label>
+          <textarea id="wf-address" rows="2" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">商品明細簡述</label>
+          <input id="wf-items" type="text" placeholder="e.g. JJZY-MX5BC03L Gray x2" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">備註 / 指定送貨時間</label>
+          <input id="wf-notes" type="text" placeholder="e.g. 2026/12/29 (12pm-5pm)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+            <input id="wf-confirmed" type="checkbox" class="w-4 h-4 rounded text-emerald-500" /> 客人已確認安排出貨
+          </label>
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+            <input id="wf-billed" type="checkbox" class="w-4 h-4 rounded text-blue-500" /> 財務已收到 WePost 賬單
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">財務賬單編號 / 備註</label>
+          <input id="wf-bill-ref" type="text" placeholder="e.g. INV-WP-202612-01" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
+        <button onclick="closeModal('modal-workflow')" class="px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-200 rounded-xl">取消</button>
+        <button onclick="saveWorkflow()" class="px-5 py-2 text-sm font-semibold bg-blue-500 hover:bg-blue-600 text-white rounded-xl shadow-sm">儲存任務</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: 新增/編輯庫存列 -->
+  <div id="modal-inv" class="no-print fixed inset-0 z-50 hidden bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 id="inv-modal-title" class="text-base font-bold text-slate-800">新增庫存記錄</h3>
+        <button onclick="closeModal('modal-inv')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <input type="hidden" id="inv-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">CHINA JOB DATE</label>
+          <input id="inv-china-date" type="text" placeholder="29/10/2026" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">SUBANG INBOUND DATE</label>
+          <input id="inv-inbound-date" type="text" placeholder="23/11/2026" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">CN <span class="text-rose-400">*</span></label>
+          <input id="inv-cn" type="text" placeholder="SHOW001319" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">SKU</label>
+          <input id="inv-sku" type="text" placeholder="L32605110075" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PRODUCT NAME <span class="text-rose-400">*</span></label>
+          <input id="inv-name" type="text" placeholder="JJZY-MX5BC03L / INK GRAY" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">QTY</label>
+          <input id="inv-qty" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">DELIVERY DATE (DD/MM/YYYY)</label>
+          <input id="inv-delivery-date" type="text" placeholder="29/12/2026" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">LOCATION</label>
+          <input id="inv-location" type="text" placeholder="JOHOR / KL / LUMEA SS2" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">POD</label>
+          <select id="inv-pod" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+            <option value="">(未簽收)</option>
+            <option value="YES">YES</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">REMARKS</label>
+          <input id="inv-remarks" type="text" placeholder="SDCS9452307 / LALAMOVE" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
+        <button onclick="closeModal('modal-inv')" class="px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-200 rounded-xl">取消</button>
+        <button onclick="saveInventoryRow()" class="px-5 py-2 text-sm font-semibold bg-blue-500 hover:bg-blue-600 text-white rounded-xl shadow-sm">儲存記錄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 新增文件 / 上傳附件 -->
+  <div id="modal-doc" class="no-print fixed inset-0 z-50 hidden bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">新增文件 / 雲端附件</h3>
+        <button onclick="closeModal('modal-doc')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">文件名稱 <span class="text-rose-400">*</span></label>
+          <input id="doc-title" type="text" placeholder="e.g. SHOW001319 12月 WePost 賬單" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">對應單號 (CN)</label>
+            <input id="doc-cn" type="text" placeholder="SHOW001319" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">文件類型</label>
+            <select id="doc-type" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+              <option value="WePost 賬單">WePost 賬單</option>
+              <option value="POD 簽收單">POD 簽收單</option>
+              <option value="DO 檔案">DO 檔案</option>
+              <option value="報價單">報價單</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">方法 A：貼上 Google Drive / 雲端連結 (推薦)</label>
+          <input id="doc-url" type="url" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">方法 B：上傳小型圖片/PDF (限 700KB 以下，即時同步)</label>
+          <input id="doc-file" type="file" accept=".pdf,image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-600 hover:file:bg-blue-100" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+          <input id="doc-notes" type="text" placeholder="選填補充說明..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50" />
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
+        <button onclick="closeModal('modal-doc')" class="px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-200 rounded-xl">取消</button>
+        <button onclick="saveDocument()" class="px-5 py-2 text-sm font-semibold bg-blue-500 hover:bg-blue-600 text-white rounded-xl shadow-sm">儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: 從庫存挑選商品 -->
+  <div id="modal-inv-picker" class="no-print fixed inset-0 z-50 hidden bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">從庫存挑選商品加入 DO</h3>
+        <button onclick="closeModal('modal-inv-picker')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 border-b border-slate-100">
+        <input id="picker-search" type="text" oninput="renderInvPicker()" placeholder="搜尋 CN、SKU、產品名稱或地點..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
+      </div>
+      <div id="picker-list" class="p-4 overflow-y-auto flex-1 space-y-2"></div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 rounded-b-2xl flex justify-end">
+        <button onclick="closeModal('modal-inv-picker')" class="px-4 py-2 text-sm font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: 批次匯入 CSV / Excel 貼上 -->
+  <div id="modal-inv-import" class="no-print fixed inset-0 z-50 hidden bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">批次匯入庫存記錄 (CSV / Excel 貼上)</h3>
+        <button onclick="closeModal('modal-inv-import')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
+          <p class="font-bold mb-1">欄位順序：</p>
+          <p class="font-mono text-[11px]">CHINA JOB DATE | SUBANG INBOUND DATE | CN | SKU | PRODUCT NAME | QTY | DELIVERY DATE | LOCATION | POD | REMARKS</p>
+        </div>
+        <input id="inv-csv-file" type="file" accept=".csv,.tsv,.txt" onchange="handleCSVFileUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700" />
+        <textarea id="inv-paste-area" rows="6" placeholder="直接從 Excel / Google Sheets 複製並貼上於此..." class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"></textarea>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
+        <button onclick="closeModal('modal-inv-import')" class="px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-200 rounded-xl">取消</button>
+        <button onclick="processBatchImport()" class="px-5 py-2 text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-sm">開始匯入並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: 檢視已保存 DO -->
+  <div id="modal-view-do" class="no-print fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col border border-slate-200">
+      <div class="px-6 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between rounded-t-2xl">
+        <h3 class="text-sm font-bold text-slate-800">檢視已保存 DO</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="printSavedDOFromModal()" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> 列印 / PDF
+          </button>
+          <button onclick="closeModal('modal-view-do')" class="text-slate-400 hover:text-slate-600 ml-2"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+      <div id="modal-view-do-body" class="p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal 7: 預覽上傳的圖片/PDF 文件 -->
+  <div id="modal-preview-doc" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-slate-200">
+      <div class="px-6 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="preview-doc-title" class="text-sm font-bold text-slate-800 truncate">文件預覽</h3>
+        <button onclick="closeModal('modal-preview-doc')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="preview-doc-body" class="p-4 overflow-y-auto flex-1 flex items-center justify-center bg-slate-50 rounded-b-2xl min-h-[300px]"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- Firebase Module & App Logic                -->
+  <!-- ========================================== -->
+  <script type="module">
+    // ★ 填入 Supabase > Project Settings > API（只可用 anon / publishable key，絕不可用 service_role）
+    const SUPABASE_URL = 'https://kopjtxdkblbdmitvlkgs.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_Ts3vT-pnxy5XwEM04Yj66A_H9bqEvVR';
+    const sb = SUPABASE_URL && SUPABASE_KEY ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+    let markup = 1.3;
+
+    // 全域狀態
+    const state = {
+      workflows: [],
+      savedDOs: [],
+      inventory: [],
+      documents: []
+    };
+
+    let currentEditingDOId = null;
+    let doItems = [{ desc: '', mark: '', qty: 1 }];
+    let selectedInvIds = new Set();
+    let currentViewingSavedDO = null;
+    const COLS = { wepost_workflows: 'workflows', wepost_saved_dos: 'savedDOs', wepost_inventory: 'inventory', wepost_documents: 'documents' };
+
+    function gate(html) {
+      let g = document.getElementById('gate');
+      if (!g) { g = document.createElement('div'); g.id = 'gate'; g.className = 'no-print fixed inset-0 z-[90] bg-slate-50 overflow-auto p-4'; document.body.appendChild(g); }
+      g.innerHTML = html;
+    }
+    function showLogin() {
+      gate(`<form onsubmit="login(event)" class="max-w-xs mx-auto mt-24 bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
+        <h2 class="font-bold">WePost 登入</h2>
+        <input id="lg-email" type="email" required placeholder="Email" class="w-full border rounded-xl px-3 py-2 text-sm">
+        <input id="lg-pass" type="password" required placeholder="密碼" class="w-full border rounded-xl px-3 py-2 text-sm">
+        <button class="w-full bg-blue-500 text-white rounded-xl py-2 text-sm font-semibold">登入</button>
+        <button type="button" onclick="register()" class="w-full text-sm text-blue-600 underline">第一次使用？填好 Email 和新密碼後按這裡註冊</button></form>`);
+    }
+    async function login(e) {
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('lg-email').value, password: document.getElementById('lg-pass').value });
+      if (error) return showToast('登入失敗：' + error.message, 'error');
+      initCloud();
+    }
+    async function register() {
+      const email = document.getElementById('lg-email').value.trim();
+      const password = document.getElementById('lg-pass').value;
+      if (!email || password.length < 8) return showToast('請填 Email，密碼至少 8 個字', 'error');
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) return showToast('註冊失敗：' + error.message, 'error');
+      if (!data.session) return showToast('註冊未完成，請聯絡管理員', 'error');
+      showToast('註冊成功，請通知管理員開通');
+      initCloud();
+    }
+    async function logout() { await sb.auth.signOut(); location.reload(); }
+
+    async function openUsers() {
+      const { data, error } = await sb.rpc('wepost_list_users');
+      if (error) return showToast('讀取帳號失敗：' + error.message, 'error');
+      const names = { admin: '管理員', customer: '客人', pending: '客人（等待註冊）' };
+      document.getElementById('users-modal')?.remove();
+      document.body.insertAdjacentHTML('beforeend', `<div id="users-modal" class="no-print fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div class="bg-white rounded-2xl p-5 w-full max-w-lg max-h-[90vh] overflow-auto space-y-3 text-sm">
+        <div class="flex justify-between"><h3 class="font-bold">帳號權限</h3><button onclick="document.getElementById('users-modal').remove()">關閉</button></div>
+        <input id="u-email" type="email" class="w-full border rounded-lg p-2" placeholder="輸入 Email">
+        <select id="u-role" class="w-full border rounded-lg p-2"><option value="customer">客人（只看庫存和報價）</option><option value="admin">管理員（看全部）</option><option value="none">停用</option></select>
+        <button onclick="saveRole()" class="w-full bg-blue-500 text-white rounded-lg p-2 font-semibold">儲存</button>
+        <ul class="divide-y">${data.map(u => `<li class="py-1.5 flex justify-between gap-2"><span class="break-all">${escapeHTML(u.email)}</span><span class="shrink-0 text-slate-500">${names[u.role] || '未開通'}</span></li>`).join('')}</ul></div></div>`);
+    }
+    async function saveRole() {
+      const email = document.getElementById('u-email').value.trim();
+      if (!email.includes('@')) return showToast('請輸入 Email', 'error');
+      const { error } = await sb.rpc('wepost_set_role', { p_email: email, p_role: document.getElementById('u-role').value, p_cns: [] });
+      if (error) return showToast('儲存失敗：' + error.message, 'error');
+      showToast('權限已更新');
+      openUsers();
+    }
+
+    async function loadAll() {
+      for (const [table, key] of Object.entries(COLS)) {
+        let rows = [], from = 0;
+        while (true) {
+          const { data, error } = await sb.from(table).select('id,data').order('id').range(from, from + 999);
+          if (error) { setSyncBadge('error'); return showToast('讀取失敗：' + error.message, 'error'); }
+          rows = rows.concat(data);
+          if (data.length < 1000) break;
+          from += 1000;
+        }
+        state[key] = rows.map(r => ({ ...r.data, id: r.id }));
+      }
+      const { data } = await sb.from('wepost_settings').select('markup').eq('id', 1).maybeSingle();
+      if (data) markup = Number(data.markup);
+      document.getElementById('markup-input').value = Math.round((markup - 1) * 100);
+      setSyncBadge('synced');
+      refreshAllUI();
+    }
+
+    async function initCloud() {
+      if (!sb) return gate('<p class="mt-24 text-center text-sm">尚未設定：請在 HTML 內填入 SUPABASE_URL 和 SUPABASE_KEY。</p>');
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return showLogin();
+      const { data: p, error } = await sb.from('wepost_profiles').select('role').eq('user_id', session.user.id).maybeSingle();
+      const out = '<button onclick="logout()" class="text-sm text-blue-600 underline">登出</button>';
+      if (error || !p) return gate(`<p class="mt-24 text-center text-sm">此帳號尚未開通。 ${out}</p>`);
+      if (p.role === 'customer') { await showCustomer(out); return autoSync(() => showCustomer(out)); }
+      document.getElementById('gate')?.remove();
+      document.querySelector('header h1').insertAdjacentHTML('afterend', document.getElementById('admin-out') ? '' : `<span id="admin-out">${out} <button onclick="openUsers()" class="text-sm text-blue-600 underline ml-2">帳號權限</button></span>`);
+      await loadAll();
+      autoSync(loadAll);
+    }
+
+    function autoSync(fn) {
+      const run = () => { if (!document.hidden) fn(); };
+      window.addEventListener('focus', run);
+      setInterval(run, 20000);
+    }
+
+    async function showCustomer(out) {
+      document.querySelector('header')?.remove();
+      document.querySelector('main')?.remove();
+      const { data, error } = await sb.rpc('wepost_customer_view');
+      if (error) return gate(`<p class="mt-24 text-center text-sm">讀取失敗，請稍後再試。 ${out}</p>`);
+      const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
+      gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">庫存與報價</h1>${out}</div>
+        <h2 class="text-sm font-semibold">運費報價</h2>${table(['CN', '月份', '商品', '報價 (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.quote).toFixed(2)]))}
+        <h2 class="text-sm font-semibold">庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}</div>`);
+    }
+
+    async function saveMarkup(v) {
+      const m = 1 + Number(v) / 100;
+      if (!(m >= 1)) return showToast('加價百分比不正確', 'error');
+      const { error } = await sb.from('wepost_settings').upsert({ id: 1, markup: m });
+      if (error) return showToast('儲存失敗：' + error.message, 'error');
+      markup = m; renderWorkflows(); showToast('加價比例已更新');
+    }
+
+    function setSyncBadge(status) {
+      const desktop = document.getElementById('sync-badge-desktop');
+      const mobile = document.getElementById('sync-badge-mobile');
+      let html = '';
+      let cls = '';
+      if (status === 'synced') {
+        html = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> 雲端已同步`;
+        cls = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else if (status === 'error') {
+        html = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> 同步異常`;
+        cls = 'bg-rose-50 text-rose-600 border border-rose-200';
+      } else {
+        html = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> 單機預覽模式`;
+        cls = 'bg-slate-100 text-slate-600 border border-slate-200';
+      }
+      desktop.className = `inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full ${cls}`;
+      desktop.innerHTML = html;
+      mobile.className = `inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full ${cls}`;
+      mobile.innerHTML = html;
+    }
+
+    async function cloudSave(colName, item) {
+      const { error } = await sb.from(colName).upsert({ id: item.id, data: item });
+      if (error) { showToast('儲存失敗：' + error.message, 'error'); throw error; }
+      const list = state[COLS[colName]], i = list.findIndex(x => x.id === item.id);
+      if (i > -1) list[i] = item; else list.unshift(item);
+      refreshAllUI();
+    }
+
+    async function cloudDelete(colName, id) {
+      if (!confirm('確定刪除？刪除後無法復原。')) return false;
+      const { error } = await sb.from(colName).delete().eq('id', id);
+      if (error) { showToast('刪除失敗：' + error.message, 'error'); return false; }
+      state[COLS[colName]] = state[COLS[colName]].filter(x => x.id !== id);
+      refreshAllUI();
+      return true;
+    }
+
+    // 共用工具
+    function escapeHTML(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getTodayFormatted() {
+      const d = new Date();
+      return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getCurrentMonth() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function parseDMYDate(str) {
+      const p = String(str || '').trim().split(/[\/\-]/);
+      if (p.length !== 3) return null;
+      let [d, m, y] = p[0].length === 4 ? [p[2], p[1], p[0]].map(Number) : p.map(Number);
+      if (y < 100) y += 2000;
+      const dt = new Date(y, m - 1, d);
+      return dt.getDate() === d && dt.getMonth() === m - 1 ? dt : null;
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const cls = type === 'error'
+        ? 'bg-rose-50 text-rose-700 border-rose-200'
+        : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl shadow-md border text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${cls}`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${escapeHTML(msg)}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); lucide.createIcons(); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function refreshAllUI() {
+      document.getElementById('badge-wf-count').textContent = state.workflows.length;
+      document.getElementById('badge-dos-count').textContent = state.savedDOs.length;
+      document.getElementById('badge-inv-count').textContent = state.inventory.length;
+      document.getElementById('badge-docs-count').textContent = state.documents.length;
+
+      renderDashboard();
+      renderWorkflows();
+      renderSavedDOs();
+      renderInventory();
+      renderDocuments();
+      lucide.createIcons();
+    }
+
+    // 導覽切換
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full bg-blue-500 text-white shadow-sm transition flex items-center gap-1.5';
+        } else {
+          btn.className = 'tab-btn whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full text-slate-500 hover:bg-slate-100 transition flex items-center gap-1.5';
+        }
+      });
+
+      if (tabName === 'do-gen') updateDOPreview();
+      lucide.createIcons();
+    }
+
+    function switchInvSubTab(sub) {
+      const btnT = document.getElementById('subtab-btn-table');
+      const btnD = document.getElementById('subtab-btn-docs');
+      if (sub === 'table') {
+        document.getElementById('inv-sub-table').classList.remove('hidden');
+        document.getElementById('inv-sub-docs').classList.add('hidden');
+        btnT.className = 'px-4 py-2 text-sm font-semibold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 transition flex items-center gap-1.5';
+        btnD.className = 'px-4 py-2 text-sm font-semibold rounded-xl bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5';
+      } else {
+        document.getElementById('inv-sub-table').classList.add('hidden');
+        document.getElementById('inv-sub-docs').classList.remove('hidden');
+        btnD.className = 'px-4 py-2 text-sm font-semibold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 transition flex items-center gap-1.5';
+        btnT.className = 'px-4 py-2 text-sm font-semibold rounded-xl bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5';
+      }
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // TAB 1: 總覽與提醒
+    // ==========================================
+    function renderDashboard() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      document.getElementById('today-display').textContent = getTodayFormatted();
+
+      const upcoming = [];
+      const pendingShip = [];
+
+      state.inventory.forEach(item => {
+        if (String(item.pod).toUpperCase() === 'YES') return;
+        const dd = parseDMYDate(item.deliveryDate);
+        if (dd) {
+          dd.setHours(0, 0, 0, 0);
+          const diffDays = Math.round((dd - today) / (1000 * 60 * 60 * 24));
+          if (diffDays <= 3) {
+            upcoming.push({ ...item, diffDays });
+          }
+        } else {
+          pendingShip.push(item);
+        }
+      });
+
+      upcoming.sort((a, b) => a.diffDays - b.diffDays);
+
+      document.getElementById('dash-stat-upcoming').textContent = upcoming.length;
+      document.getElementById('dash-stat-pending-ship').textContent = pendingShip.length;
+      document.getElementById('dash-stat-unbilled').textContent = state.workflows.filter(w => !w.billed).length;
+      document.getElementById('dash-stat-dos').textContent = state.savedDOs.length;
+      document.getElementById('upcoming-count-pill').textContent = upcoming.length;
+      document.getElementById('pending-ship-count-pill').textContent = pendingShip.length;
+
+      const upEl = document.getElementById('dash-upcoming-list');
+      upEl.innerHTML = upcoming.length ? upcoming.map(it => {
+        let badge = it.diffDays < 0
+          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-600">逾期 ${Math.abs(it.diffDays)} 天</span>`
+          : it.diffDays === 0
+            ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">今日派達</span>`
+            : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">${it.diffDays} 天後派達</span>`;
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="text-xs font-bold text-blue-600">${escapeHTML(it.cn)}</span>
+                ${badge}
+                <span class="text-xs text-slate-500">${escapeHTML(it.deliveryDate)}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-700 truncate">${escapeHTML(it.name)}</p>
+              <p class="text-[11px] text-slate-400">${escapeHTML(it.location || '未填地點')} · QTY: ${it.qty}</p>
+            </div>
+            <button onclick="quickMarkPOD('${it.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-semibold shrink-0">
+              標記已簽收
+            </button>
+          </div>`;
+      }).join('') : `<p class="text-center text-xs text-slate-400 py-8">目前沒有今日或未來 3 天內待簽收的派達提醒 🎉</p>`;
+
+      const pendEl = document.getElementById('dash-pending-list');
+      pendEl.innerHTML = pendingShip.length ? pendingShip.map(it => `
+        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xs font-bold text-slate-700">${escapeHTML(it.cn)}</span>
+              <span class="text-[11px] font-mono text-slate-400">${escapeHTML(it.sku)}</span>
+            </div>
+            <p class="text-xs font-semibold text-slate-700 truncate">${escapeHTML(it.name)}</p>
+            <p class="text-[11px] text-slate-400">QTY: ${it.qty} · ${escapeHTML(it.remarks || '待安排出貨')}</p>
+          </div>
+          <button onclick="quickSendInvToDO('${it.id}')" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 rounded-lg text-[11px] font-semibold shrink-0">
+            去開 DO
+          </button>
+        </div>`).join('') : `<p class="text-center text-xs text-slate-400 py-8">所有庫存皆已安排出貨日期 ✨</p>`;
+    }
+
+    async function quickMarkPOD(id) {
+      const it = state.inventory.find(x => x.id === id);
+      if (!it) return;
+      await cloudSave('wepost_inventory', { ...it, pod: 'YES' });
+      showToast('已標記為 POD 簽收完成');
+    }
+
+    function quickSendInvToDO(id) {
+      const r = state.inventory.find(x => x.id === id);
+      if (!r) return;
+      clearDOForm();
+      document.getElementById('do-ref').value = r.cn || '';
+      doItems = [{ desc: r.name, mark: r.sku || r.cn, qty: parseInt(r.qty) || 1 }];
+      renderDOItemsEditor();
+      updateDOPreview();
+      switchTab('do-gen');
+    }
+
+    // ==========================================
+    // TAB 2: 訂單與財務 + 月份賬單累計看板
+    // ==========================================
+    function renderWorkflows() {
+      const monthSelect = document.getElementById('wf-month-filter');
+      const prevMonth = monthSelect.value || 'all';
+      const months = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
+      monthSelect.innerHTML = `<option value="all">全部月份 (All Months)</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      monthSelect.value = months.includes(prevMonth) ? prevMonth : 'all';
+
+      // 渲染月份累計卡片
+      const summaryEl = document.getElementById('monthly-summary-cards');
+      summaryEl.innerHTML = months.length ? months.map(m => {
+        const items = state.workflows.filter(w => w.month === m);
+        const total = items.length;
+        const billed = items.filter(w => w.billed).length;
+        const unbilled = total - billed;
+        const costSum = items.reduce((s, w) => s + (parseFloat(w.cost) || 0), 0);
+        const quoteSum = costSum * markup;
+        const activeCls = monthSelect.value === m ? 'border-blue-400 ring-2 ring-blue-100 bg-blue-50/40' : 'border-slate-200 bg-white';
+        return `
+          <div onclick="document.getElementById('wf-month-filter').value='${m}'; renderWorkflows();" class="cursor-pointer rounded-2xl border p-4 transition hover:border-blue-300 ${activeCls}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-slate-800">${m} 月份</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">共 ${total} 張賬單</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs mb-2">
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">已收 ${billed}</span>
+              <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">未收 ${unbilled}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 space-y-0.5 pt-2 border-t border-slate-100">
+              <div class="flex justify-between"><span>WePost 成本總計</span><span class="font-semibold text-slate-700">RM ${costSum.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span>客戶報價總計 (+${Math.round((markup - 1) * 100)}%)</span><span class="font-bold text-blue-600">RM ${quoteSum.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span>預估毛利</span><span class="font-semibold text-emerald-600">RM ${(quoteSum - costSum).toFixed(2)}</span></div>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-xs text-slate-400 col-span-full">尚無月份賬單資料</p>`;
+
+      const q = (document.getElementById('wf-search').value || '').toLowerCase();
+      const filter = document.getElementById('wf-filter').value;
+      const mFilter = monthSelect.value;
+
+      const list = state.workflows.filter(w => {
+        if (mFilter !== 'all' && w.month !== mFilter) return false;
+        if (filter === 'unconfirmed' && w.confirmed) return false;
+        if (filter === 'confirmed' && !w.confirmed) return false;
+        if (filter === 'unbilled' && w.billed) return false;
+        if (filter === 'billed' && !w.billed) return false;
+        if (q) return `${w.cn} ${w.name} ${w.phone} ${w.address} ${w.billRef}`.toLowerCase().includes(q);
+        return true;
+      });
+
+      const el = document.getElementById('workflow-list');
+      el.innerHTML = list.length ? list.map(w => {
+        const cost = parseFloat(w.cost) || 0;
+        const quote = cost * markup;
+        return `
+          <div class="soft-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+            <div class="space-y-2 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">${escapeHTML(w.cn)}</span>
+                ${w.month ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHTML(w.month)}</span>` : ''}
+                <span class="text-sm font-bold text-slate-800">${escapeHTML(w.name)}</span>
+                ${w.confirmed
+                  ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">客人已確認</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">待確認</span>`}
+                ${w.billed
+                  ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">已收賬單</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold">未收賬單</span>`}
+              </div>
+              <p class="text-xs text-slate-500">${escapeHTML(w.address || '未填寫地址')} ${w.phone ? `· ${escapeHTML(w.phone)}` : ''}</p>
+              ${w.items ? `<p class="text-xs text-slate-600">商品：${escapeHTML(w.items)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
+                <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+                  <input type="checkbox" ${w.confirmed ? 'checked' : ''} onchange="toggleWfField('${w.id}', 'confirmed', this.checked)" class="rounded text-emerald-500" /> 客人已確認
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+                  <input type="checkbox" ${w.billed ? 'checked' : ''} onchange="toggleWfField('${w.id}', 'billed', this.checked)" class="rounded text-blue-500" /> 財務已收到 WePost 賬單
+                </label>
+                ${w.billRef ? `<span class="text-[11px] text-slate-400">單號：${escapeHTML(w.billRef)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 bg-slate-50 lg:bg-transparent p-3 lg:p-0 rounded-xl lg:min-w-[230px]">
+              <div class="text-left lg:text-right">
+                <p class="text-[11px] text-slate-400">成本 RM ${cost.toFixed(2)}</p>
+                <p class="text-lg font-bold text-slate-800">報價 RM ${quote.toFixed(2)}</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="copyQuoteMessage('${w.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">複製報價</button>
+                <button onclick="sendWorkflowToDO('${w.id}')" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-xs font-semibold rounded-lg">轉成 DO</button>
+                <button onclick="openWorkflowModal('${w.id}')" class="px-2 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteWorkflow('${w.id}')" class="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 text-xs rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>`;
+      }).join('') : `<div class="soft-card rounded-2xl p-10 text-center text-slate-400 text-sm">尚無符合條件的訂單記錄</div>`;
+    }
+
+    function openWorkflowModal(id = null) {
+      document.getElementById('wf-id').value = id || '';
+      if (id) {
+        const w = state.workflows.find(x => x.id === id);
+        if (!w) return;
+        document.getElementById('wf-modal-title').textContent = '編輯出貨任務';
+        document.getElementById('wf-cn').value = w.cn || '';
+        document.getElementById('wf-month').value = w.month || getCurrentMonth();
+        document.getElementById('wf-cost').value = w.cost || '';
+        document.getElementById('wf-name').value = w.name || '';
+        document.getElementById('wf-phone').value = w.phone || '';
+        document.getElementById('wf-address').value = w.address || '';
+        document.getElementById('wf-items').value = w.items || '';
+        document.getElementById('wf-notes').value = w.notes || '';
+        document.getElementById('wf-confirmed').checked = !!w.confirmed;
+        document.getElementById('wf-billed').checked = !!w.billed;
+        document.getElementById('wf-bill-ref').value = w.billRef || '';
+      } else {
+        document.getElementById('wf-modal-title').textContent = '新增出貨任務';
+        ['wf-cn', 'wf-cost', 'wf-name', 'wf-phone', 'wf-address', 'wf-items', 'wf-notes', 'wf-bill-ref'].forEach(f => document.getElementById(f).value = '');
+        document.getElementById('wf-month').value = getCurrentMonth();
+        document.getElementById('wf-confirmed').checked = false;
+        document.getElementById('wf-billed').checked = false;
+      }
+      calcWorkflowPreviewPrice();
+      openModal('modal-workflow');
+    }
+
+    function calcWorkflowPreviewPrice() {
+      const cost = parseFloat(document.getElementById('wf-cost').value) || 0;
+      document.getElementById('wf-price-preview').textContent = `RM ${(cost * markup).toFixed(2)}`;
+    }
+
+    async function saveWorkflow() {
+      const id = document.getElementById('wf-id').value;
+      const cn = document.getElementById('wf-cn').value.trim();
+      const name = document.getElementById('wf-name').value.trim();
+      if (!cn || !name) return showToast('請填寫 CN 與收件人姓名', 'error');
+      const data = {
+        id: id || 'wf-' + Date.now(),
+        cn,
+        month: document.getElementById('wf-month').value || getCurrentMonth(),
+        cost: parseFloat(document.getElementById('wf-cost').value) || 0,
+        name,
+        phone: document.getElementById('wf-phone').value.trim(),
+        address: document.getElementById('wf-address').value.trim(),
+        items: document.getElementById('wf-items').value.trim(),
+        notes: document.getElementById('wf-notes').value.trim(),
+        confirmed: document.getElementById('wf-confirmed').checked,
+        billed: document.getElementById('wf-billed').checked,
+        billRef: document.getElementById('wf-bill-ref').value.trim()
+      };
+      await cloudSave('wepost_workflows', data);
+      closeModal('modal-workflow');
+      showToast('已儲存並同步訂單');
+    }
+
+    async function toggleWfField(id, field, val) {
+      const w = state.workflows.find(x => x.id === id);
+      if (!w) return;
+      await cloudSave('wepost_workflows', { ...w, [field]: val });
+    }
+
+    async function deleteWorkflow(id) {
+      if (await cloudDelete('wepost_workflows', id)) showToast('已刪除訂單');
+    }
+
+    function copyQuoteMessage(id) {
+      const w = state.workflows.find(x => x.id === id);
+      if (!w) return;
+      const quote = ((parseFloat(w.cost) || 0) * markup).toFixed(2);
+      const msg = `您好 / Hi ${w.name},\n\n請確認以下配送資訊與運費報價：\nRef / CN: ${w.cn}\n收件地址: ${w.address}\n聯絡電話: ${w.phone}\n商品明細: ${w.items || '-'}\n安排運費報價: RM ${quote}\n\n請問以上資料正確，是否可以安排出貨呢？謝謝！\nPlease confirm if the details above are correct so we can proceed to arrange delivery. Thank you!`;
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('已複製中英雙語確認訊息！');
+    }
+
+    function sendWorkflowToDO(id) {
+      const w = state.workflows.find(x => x.id === id);
+      if (!w) return;
+      clearDOForm();
+      document.getElementById('do-ref').value = w.cn || '';
+      document.getElementById('do-must-complete').value = ((w.notes || '').match(/\d{4}\/\d{1,2}\/\d{1,2}.*/) || [''])[0];
+      document.getElementById('do-deliver-to').value = `${w.name}\n${w.address}\n${w.phone ? 'Tel: ' + w.phone : ''}`.trim();
+      if (w.items) doItems = w.items.split(/[,，\n]+/).map(t => t.trim()).filter(Boolean).map(t => {
+        const m = t.match(/^(.*?)\s*[x×*]\s*(\d+)$/i);
+        return { desc: m ? m[1] : t, mark: w.cn, qty: m ? Number(m[2]) : 1 };
+      });
+      renderDOItemsEditor();
+      updateDOPreview();
+      switchTab('do-gen');
+    }
+
+    // ==========================================
+    // TAB 3 & 4: DO 生成器與已保存 DO
+    // ==========================================
+    function renderDOItemsEditor() {
+      const container = document.getElementById('do-items-editor');
+      container.innerHTML = doItems.map((it, i) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-xl border border-slate-200">
+          <input class="col-span-5 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" value="${escapeHTML(it.desc)}" oninput="window.updateDOItem(${i}, 'desc', this.value)" placeholder="Description" />
+          <input class="col-span-4 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" value="${escapeHTML(it.mark)}" oninput="window.updateDOItem(${i}, 'mark', this.value)" placeholder="Mark / SKU" />
+          <input class="col-span-2 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-center" type="number" min="1" value="${it.qty}" oninput="window.updateDOItem(${i}, 'qty', this.value)" />
+          <button onclick="removeDOItemRow(${i})" class="col-span-1 text-rose-400 hover:text-rose-600 flex justify-center"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.updateDOItem = (i, k, v) => {
+      doItems[i][k] = k === 'qty' ? (parseInt(v) || 0) : v;
+      updateDOPreview();
+    };
+
+    function addDOItemRow() { doItems.push({ desc: '', mark: '', qty: 1 }); renderDOItemsEditor(); updateDOPreview(); }
+    function removeDOItemRow(i) { doItems.splice(i, 1); if (!doItems.length) doItems.push({ desc: '', mark: '', qty: 1 }); renderDOItemsEditor(); updateDOPreview(); }
+
+    function generateDOHTML(data) {
+      const items = data.items || [];
+      const totalQty = items.reduce((s, it) => s + (parseInt(it.qty) || 0), 0);
+      const minRows = Math.max(5, items.length + (data.pickup ? 1 : 0));
+      let rowsHTML = '';
+      for (let i = 0; i < minRows; i++) {
+        const it = items[i];
+        if (it) {
+          rowsHTML += `<tr><td style="text-align:center; width:44px;">${i + 1}</td><td>${escapeHTML(it.desc)}</td><td style="width:165px;">${escapeHTML(it.mark)}</td><td style="text-align:center; width:72px;">${escapeHTML(it.qty)}</td></tr>`;
+        } else if (i === minRows - 1 && data.pickup) {
+          rowsHTML += `<tr><td style="text-align:center;">${i + 1}</td><td colspan="3" style="font-size:11.5px; color:#334155;"><strong>Pick up address:</strong> ${escapeHTML(data.pickup)}</td></tr>`;
+        } else {
+          rowsHTML += `<tr><td style="text-align:center; height:28px;">${i + 1}</td><td></td><td></td><td></td></tr>`;
+        }
+      }
+      const banner = data.mustComplete ? `<div class="do-banner" style="background:#fef08a; border:1.5px solid #ca8a04; text-align:center; font-weight:bold; font-size:13px; padding:6px 10px; margin-bottom:14px;">DELIVERY MUST COMPLETE ON DATED ${escapeHTML(data.mustComplete)}</div>` : '';
+      return `
+        <div style="text-align:center; margin-bottom:14px;"><h1 style="font-size:23px; font-weight:bold; letter-spacing:1.5px; margin:0;">DELIVERY ORDER</h1></div>
+        ${banner}
+        <table style="width:100%; font-size:13px; border-collapse:collapse; margin-bottom:12px;">
+          <tr><td style="width:130px; font-weight:bold; padding:3px 0;">DO/tracking Ref</td><td style="width:12px;">:</td><td style="font-weight:bold;">${escapeHTML(data.ref)}</td></tr>
+          <tr><td style="font-weight:bold; padding:3px 0;">Date</td><td>:</td><td>${escapeHTML(data.date)}</td></tr>
+          <tr><td style="font-weight:bold; padding:3px 0; vertical-align:top;">Deliver to</td><td style="vertical-align:top;">:</td><td style="white-space:pre-line; line-height:1.45;">${escapeHTML(data.deliverTo)}</td></tr>
+        </table>
+        <table class="do-table">
+          <thead><tr><th>NO</th><th>Description</th><th>Mark</th><th>Quantity</th></tr></thead>
+          <tbody>${rowsHTML}<tr><td colspan="2" style="border-left:none; border-bottom:none;"></td><td style="text-align:right; font-weight:bold;">Total</td><td style="text-align:center; font-weight:bold;">${totalQty}</td></tr></tbody>
+        </table>
+        <div style="font-size:12.5px; margin-top:12px;">
+          <p style="font-weight:bold; margin:0 0 6px 0;">Please rate lorry driver service attitudes</p>
+          <div style="display:flex; gap:24px; flex-wrap:wrap; margin-bottom:10px;"><span>&#9744; Excellent</span><span>&#9744; Satisfy</span><span>&#9744; Average</span><span>&#9744; Bad</span></div>
+          <p style="font-size:11.5px; line-height:1.45; margin:0 0 12px 0;">Kindly perform checking on package quantity and condition. Should you find out any dispute/faulty, please remark on this document upon acknowledge. Any notice given after acknowledgement will not be entertained.</p>
+        </div>
+        <hr style="border:none; border-top:1.5px dashed #475569; margin:14px 0;" />
+        <p style="font-size:12px; margin:0 0 8px 0;">We hereby acknowledge receipt above mentioned goods in good order and condition where otherwise noted.</p>
+        <div class="do-comment-box"><div style="font-size:12px; font-weight:bold; text-decoration:underline; margin-bottom:6px;">Receiver’s comment (if any):</div><div class="do-comment-line"></div><div class="do-comment-line"></div><div class="do-comment-line"></div></div>
+        <div style="margin-top:32px; font-size:12.5px; max-width:300px;"><div style="border-bottom:1px solid #000; height:24px; margin-bottom:6px;"></div><div style="font-weight:bold; margin-bottom:6px;">Receiver’s Signature &amp; Company stamp</div><div>Name :</div><div>Date &nbsp;:</div></div>`;
+    }
+
+    function updateDOPreview() {
+      document.getElementById('do-live-preview').innerHTML = generateDOHTML({
+        ref: document.getElementById('do-ref').value,
+        date: document.getElementById('do-date').value,
+        mustComplete: document.getElementById('do-must-complete').value,
+        deliverTo: document.getElementById('do-deliver-to').value,
+        pickup: document.getElementById('do-pickup').value,
+        items: doItems.filter(it => it.desc || it.mark)
+      });
+    }
+
+    async function saveCurrentDO() {
+      const ref = document.getElementById('do-ref').value.trim();
+      const deliverTo = document.getElementById('do-deliver-to').value.trim();
+      if (!ref || !deliverTo) return showToast('請填寫 DO/tracking Ref 與 Deliver to 地址', 'error');
+      const now = new Date();
+      const record = {
+        id: currentEditingDOId || 'do-' + Date.now(),
+        ref,
+        date: document.getElementById('do-date').value.trim() || getTodayFormatted(),
+        mustComplete: document.getElementById('do-must-complete').value.trim(),
+        deliverTo,
+        pickup: document.getElementById('do-pickup').value.trim(),
+        items: doItems.filter(it => it.desc || it.mark).map(it => ({ ...it })),
+        savedAt: `${getTodayFormatted()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+      };
+      await cloudSave('wepost_saved_dos', record);
+      currentEditingDOId = record.id;
+      document.getElementById('do-editing-indicator').classList.remove('hidden');
+      showToast('DO 已保存並同步至雲端');
+    }
+
+    function printDO() { updateDOPreview(); window.print(); }
+
+    function clearDOForm() {
+      currentEditingDOId = null;
+      document.getElementById('do-editing-indicator').classList.add('hidden');
+      document.getElementById('do-ref').value = '';
+      document.getElementById('do-date').value = getTodayFormatted();
+      document.getElementById('do-must-complete').value = '';
+      document.getElementById('do-deliver-to').value = '';
+      document.getElementById('do-pickup').value = '';
+      doItems = [{ desc: '', mark: '', qty: 1 }];
+      renderDOItemsEditor();
+      updateDOPreview();
+    }
+
+    function renderSavedDOs() {
+      const q = (document.getElementById('saved-do-search').value || '').toLowerCase();
+      const filtered = state.savedDOs.filter(d => !q || `${d.ref} ${d.date} ${d.deliverTo} ${(d.items || []).map(i => i.desc + ' ' + i.mark).join(' ')}`.toLowerCase().includes(q));
+      const grid = document.getElementById('saved-dos-grid');
+      grid.innerHTML = filtered.length ? filtered.map(d => {
+        const total = (d.items || []).reduce((s, i) => s + (parseInt(i.qty) || 0), 0);
+        return `
+          <div class="soft-card rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">${escapeHTML(d.ref)}</span>
+                <span class="text-xs text-slate-400">${escapeHTML(d.date)}</span>
+              </div>
+              <p class="text-xs text-slate-600 whitespace-pre-line line-clamp-3 mb-3">${escapeHTML(d.deliverTo)}</p>
+              <div class="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-600 mb-3 flex justify-between font-semibold">
+                <span>共 ${(d.items || []).length} 項商品</span><span>Total QTY: ${total}</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+              <button onclick="viewSavedDO('${d.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">檢視/列印</button>
+              <button onclick="loadDOIntoEditor('${d.id}')" class="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 text-xs rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button onclick="deleteSavedDO('${d.id}')" class="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-500 border border-rose-200 text-xs rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>`;
+      }).join('') : `<div class="col-span-full soft-card rounded-2xl p-10 text-center text-slate-400 text-sm">尚無已保存的 DO 記錄</div>`;
+    }
+
+    function viewSavedDO(id) {
+      const d = state.savedDOs.find(x => x.id === id);
+      if (!d) return;
+      currentViewingSavedDO = d;
+      document.getElementById('modal-view-do-body').innerHTML = `<div class="do-paper rounded-xl">${generateDOHTML(d)}</div>`;
+      openModal('modal-view-do');
+    }
+
+    function printSavedDOFromModal() {
+      if (!currentViewingSavedDO) return;
+      closeModal('modal-view-do');
+      switchTab('do-gen');
+      document.getElementById('do-live-preview').innerHTML = generateDOHTML(currentViewingSavedDO);
+      setTimeout(() => { window.print(); updateDOPreview(); switchTab('saved-dos'); }, 200);
+    }
+
+    function loadDOIntoEditor(id) {
+      const d = state.savedDOs.find(x => x.id === id);
+      if (!d) return;
+      currentEditingDOId = d.id;
+      document.getElementById('do-editing-indicator').classList.remove('hidden');
+      document.getElementById('do-ref').value = d.ref || '';
+      document.getElementById('do-date').value = d.date || getTodayFormatted();
+      document.getElementById('do-must-complete').value = d.mustComplete || '';
+      document.getElementById('do-deliver-to').value = d.deliverTo || '';
+      document.getElementById('do-pickup').value = d.pickup || '';
+      doItems = (d.items || []).map(it => ({ ...it }));
+      renderDOItemsEditor();
+      updateDOPreview();
+      switchTab('do-gen');
+    }
+
+    async function deleteSavedDO(id) {
+      if (await cloudDelete('wepost_saved_dos', id)) showToast('已刪除 DO 記錄');
+    }
+
+    // 從庫存挑選 Modal
+    function openInvPickerModal() { document.getElementById('picker-search').value = ''; renderInvPicker(); openModal('modal-inv-picker'); }
+    function renderInvPicker() {
+      const q = (document.getElementById('picker-search').value || '').toLowerCase();
+      const filtered = state.inventory.filter(r => !q || `${r.cn} ${r.sku} ${r.name} ${r.location}`.toLowerCase().includes(q));
+      document.getElementById('picker-list').innerHTML = filtered.map(r => `
+        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-100 hover:bg-blue-50/50">
+          <div class="min-w-0 flex-1">
+            <span class="text-[11px] font-bold text-blue-600">${escapeHTML(r.cn)}</span> <span class="text-xs font-mono text-slate-400">${escapeHTML(r.sku)}</span>
+            <p class="text-xs font-semibold text-slate-700 truncate">${escapeHTML(r.name)} (QTY: ${r.qty})</p>
+          </div>
+          <button onclick="pickInventoryItem('${r.id}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">加入</button>
+        </div>`).join('');
+    }
+    function pickInventoryItem(id) {
+      const r = state.inventory.find(x => x.id === id);
+      if (!r) return;
+      if (doItems.length === 1 && !doItems[0].desc && !doItems[0].mark) doItems = [];
+      doItems.push({ desc: r.name, mark: r.sku || r.cn, qty: parseInt(r.qty) || 1 });
+      renderDOItemsEditor();
+      updateDOPreview();
+      showToast(`已加入 ${r.name}`);
+    }
+
+    // ==========================================
+    // TAB 5: 庫存記錄表 & 文件附件中心
+    // ==========================================
+    function renderInventory() {
+      const cnSel = document.getElementById('inv-filter-cn');
+      const prevCN = cnSel.value;
+      const cns = [...new Set(state.inventory.map(r => r.cn).filter(Boolean))];
+      cnSel.innerHTML = `<option value="">所有 CN</option>` + cns.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+      cnSel.value = cns.includes(prevCN) ? prevCN : '';
+
+      const q = (document.getElementById('inv-search').value || '').toLowerCase();
+      const podF = document.getElementById('inv-filter-pod').value;
+
+      const filtered = state.inventory.filter(r => {
+        if (cnSel.value && r.cn !== cnSel.value) return false;
+        if (podF === 'YES' && String(r.pod).toUpperCase() !== 'YES') return false;
+        if (podF === 'PENDING' && String(r.pod).toUpperCase() === 'YES') return false;
+        if (q) return `${r.cn} ${r.sku} ${r.name} ${r.location} ${r.remarks}`.toLowerCase().includes(q);
+        return true;
+      });
+
+      selectedInvIds = new Set(filtered.filter(r => selectedInvIds.has(r.id)).map(r => r.id));
+      document.getElementById('inv-tbody').innerHTML = filtered.map(r => `
+        <tr>
+          <td class="text-center"><input type="checkbox" data-id="${r.id}" ${selectedInvIds.has(r.id) ? 'checked' : ''} onchange="toggleInvSelect('${r.id}', this.checked)" class="rounded cursor-pointer" /></td>
+          <td class="whitespace-nowrap text-slate-500">${escapeHTML(r.chinaDate)}</td>
+          <td class="whitespace-nowrap text-slate-500">${escapeHTML(r.inboundDate)}</td>
+          <td class="font-semibold text-blue-600 whitespace-nowrap">${escapeHTML(r.cn)}</td>
+          <td class="font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHTML(r.sku)}</td>
+          <td class="min-w-[180px] text-slate-700">${escapeHTML(r.name)}</td>
+          <td class="text-center font-semibold">${escapeHTML(r.qty)}</td>
+          <td class="whitespace-nowrap text-slate-600">${escapeHTML(r.deliveryDate)}</td>
+          <td class="whitespace-nowrap">${escapeHTML(r.location)}</td>
+          <td class="text-center">
+            <button onclick="toggleInvPOD('${r.id}')" class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${String(r.pod).toUpperCase() === 'YES' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-400'}">
+              ${String(r.pod).toUpperCase() === 'YES' ? 'YES' : '-'}
+            </button>
+          </td>
+          <td class="whitespace-nowrap text-xs text-slate-500">${escapeHTML(r.remarks)}</td>
+          <td class="text-center whitespace-nowrap">
+            <button onclick="openInvModal('${r.id}')" class="text-slate-400 hover:text-blue-600 px-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deleteInventoryRow('${r.id}')" class="text-slate-400 hover:text-rose-500 px-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>`).join('') || `<tr><td colspan="12" class="text-center py-8 text-slate-400 text-sm">尚無符合條件的庫存記錄</td></tr>`;
+
+      const btn = document.getElementById('btn-inv-to-do');
+      document.getElementById('inv-selected-count').textContent = selectedInvIds.size;
+      if (selectedInvIds.size > 0) btn.classList.remove('hidden'); else btn.classList.add('hidden');
+    }
+
+    function toggleInvSelect(id, checked) { if (checked) selectedInvIds.add(id); else selectedInvIds.delete(id); renderInventory(); }
+    function toggleSelectAllInv(master) {
+      document.querySelectorAll('#inv-tbody input[type="checkbox"]').forEach(cb => { cb.checked = master.checked; });
+      document.querySelectorAll('#inv-tbody input[data-id]').forEach(cb => master.checked ? selectedInvIds.add(cb.dataset.id) : selectedInvIds.delete(cb.dataset.id));
+      if (!master.checked) selectedInvIds.clear();
+      renderInventory();
+    }
+    async function toggleInvPOD(id) {
+      const r = state.inventory.find(x => x.id === id);
+      if (!r) return;
+      await cloudSave('wepost_inventory', { ...r, pod: String(r.pod).toUpperCase() === 'YES' ? '' : 'YES' });
+    }
+    function sendSelectedInventoryToDO() {
+      const picked = state.inventory.filter(r => selectedInvIds.has(r.id));
+      if (!picked.length) return;
+      clearDOForm();
+      document.getElementById('do-ref').value = [...new Set(picked.map(r => r.cn).filter(Boolean))].join(' / ');
+      doItems = picked.map(r => ({ desc: r.name, mark: r.sku || r.cn, qty: parseInt(r.qty) || 1 }));
+      selectedInvIds.clear();
+      document.getElementById('inv-select-all').checked = false;
+      renderDOItemsEditor();
+      updateDOPreview();
+      switchTab('do-gen');
+    }
+
+    function openInvModal(id = null) {
+      document.getElementById('inv-id').value = id || '';
+      if (id) {
+        const r = state.inventory.find(x => x.id === id);
+        if (!r) return;
+        document.getElementById('inv-modal-title').textContent = '編輯庫存記錄';
+        document.getElementById('inv-china-date').value = r.chinaDate || '';
+        document.getElementById('inv-inbound-date').value = r.inboundDate || '';
+        document.getElementById('inv-cn').value = r.cn || '';
+        document.getElementById('inv-sku').value = r.sku || '';
+        document.getElementById('inv-name').value = r.name || '';
+        document.getElementById('inv-qty').value = r.qty || 1;
+        document.getElementById('inv-delivery-date').value = r.deliveryDate || '';
+        document.getElementById('inv-location').value = r.location || '';
+        document.getElementById('inv-pod').value = r.pod || '';
+        document.getElementById('inv-remarks').value = r.remarks || '';
+      } else {
+        document.getElementById('inv-modal-title').textContent = '新增庫存記錄';
+        ['inv-china-date', 'inv-inbound-date', 'inv-cn', 'inv-sku', 'inv-name', 'inv-delivery-date', 'inv-location', 'inv-remarks'].forEach(f => document.getElementById(f).value = '');
+        document.getElementById('inv-qty').value = 1;
+        document.getElementById('inv-pod').value = '';
+      }
+      openModal('modal-inv');
+    }
+
+    async function saveInventoryRow() {
+      const id = document.getElementById('inv-id').value;
+      const cn = document.getElementById('inv-cn').value.trim();
+      const name = document.getElementById('inv-name').value.trim();
+      if (!cn || !name) return showToast('請填寫 CN 與 PRODUCT NAME', 'error');
+      if (['inv-china-date', 'inv-inbound-date', 'inv-delivery-date'].some(f => { const v = document.getElementById(f).value.trim(); return v && !parseDMYDate(v); })) return showToast('日期請用 DD/MM/YYYY，未定請留空', 'error');
+      await cloudSave('wepost_inventory', {
+        id: id || 'inv-' + Date.now(),
+        chinaDate: document.getElementById('inv-china-date').value.trim(),
+        inboundDate: document.getElementById('inv-inbound-date').value.trim(),
+        cn,
+        sku: document.getElementById('inv-sku').value.trim(),
+        name,
+        qty: parseInt(document.getElementById('inv-qty').value) || 1,
+        deliveryDate: document.getElementById('inv-delivery-date').value.trim(),
+        location: document.getElementById('inv-location').value.trim(),
+        pod: document.getElementById('inv-pod').value,
+        remarks: document.getElementById('inv-remarks').value.trim()
+      });
+      closeModal('modal-inv');
+      showToast('庫存記錄已同步');
+    }
+
+    async function deleteInventoryRow(id) {
+      if (!await cloudDelete('wepost_inventory', id)) return;
+      selectedInvIds.delete(id);
+      showToast('已刪除庫存記錄');
+    }
+
+    // 匯入/匯出 CSV
+    function openInvImportModal() { document.getElementById('inv-paste-area').value = ''; openModal('modal-inv-import'); }
+    function handleCSVFileUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => { document.getElementById('inv-paste-area').value = ev.target.result; };
+      reader.readAsText(f, 'UTF-8');
+    }
+    async function processBatchImport() {
+      const raw = document.getElementById('inv-paste-area').value.trim();
+      if (!raw) return showToast('請先貼上資料或上傳檔案', 'error');
+      const delim = raw.includes('\t') ? '\t' : ',';
+      const rows = [[]]; let cell = '', quoted = false;
+      for (let k = 0; k < raw.length; k++) {
+        const c = raw[k];
+        if (quoted) { if (c === '"' && raw[k + 1] === '"') { cell += '"'; k++; } else if (c === '"') quoted = false; else cell += c; }
+        else if (c === '"' && !cell) quoted = true;
+        else if (c === delim) { rows.at(-1).push(cell.trim()); cell = ''; }
+        else if (c === '\n') { rows.at(-1).push(cell.trim()); cell = ''; rows.push([]); }
+        else if (c !== '\r') cell += c;
+      }
+      rows.at(-1).push(cell.trim());
+      const keyOf = (a, b, c, d) => [a, b, c, d].join('|');
+      const seen = new Set(state.inventory.map(r => keyOf(r.cn, r.sku, r.name, r.chinaDate)));
+      let count = 0, skipped = 0, badDate = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const cols = rows[i];
+        if (i === 0 && cols[0].toUpperCase().includes('CHINA JOB')) continue;
+        if (cols.length < 3) continue;
+        const key = keyOf(cols[2] || '', cols[3] || '', cols[4] || '', cols[0] || '');
+        if (seen.has(key)) { skipped++; continue; }
+        seen.add(key);
+        if ([0, 1, 6].some(n => cols[n] && !parseDMYDate(cols[n]))) badDate++;
+        await cloudSave('wepost_inventory', {
+          id: 'inv-imp-' + Date.now() + '-' + i,
+          chinaDate: cols[0] || '', inboundDate: cols[1] || '', cn: cols[2] || '', sku: cols[3] || '',
+          name: cols[4] || '', qty: parseInt(cols[5]) || 1, deliveryDate: cols[6] || '',
+          location: cols[7] || '', pod: (cols[8] || '').toUpperCase() === 'YES' ? 'YES' : '', remarks: cols[9] || ''
+        });
+        count++;
+      }
+      closeModal('modal-inv-import');
+      showToast(`匯入 ${count} 筆，略過重複 ${skipped} 筆${badDate ? `，${badDate} 筆日期格式需檢查` : ''}`);
+    }
+
+    function exportInventoryCSV() {
+      const headers = ['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'DELIVERY DATE', 'LOCATION', 'POD', 'REMARKS'];
+      const rows = state.inventory.map(r => [r.chinaDate, r.inboundDate, r.cn, r.sku, r.name, r.qty, r.deliveryDate, r.location, r.pod, r.remarks].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `WePost_Inventory_${getTodayFormatted().replace(/\//g, '')}.csv`; a.click();
+      showToast('已匯出庫存 CSV');
+    }
+
+    // 文件中心
+    function openDocModal() {
+      ['doc-title', 'doc-cn', 'doc-url', 'doc-notes', 'doc-file'].forEach(f => document.getElementById(f).value = '');
+      openModal('modal-doc');
+    }
+
+    async function saveDocument() {
+      const title = document.getElementById('doc-title').value.trim();
+      const url = document.getElementById('doc-url').value.trim();
+      const fileInput = document.getElementById('doc-file');
+      if (!title) return showToast('請填寫文件名稱', 'error');
+
+      let fileData = '';
+      let fileType = '';
+      if (fileInput.files && fileInput.files[0]) {
+        const f = fileInput.files[0];
+        if (f.size > 700 * 1024) return showToast('檔案超過 700KB，請改用 Google Drive 連結上傳', 'error');
+        fileData = await new Promise(res => {
+          const reader = new FileReader();
+          reader.onload = e => res(e.target.result);
+          reader.readAsDataURL(f);
+        });
+        fileType = f.type;
+      }
+
+      if (!url && !fileData) return showToast('請提供雲端連結或選擇一個檔案', 'error');
+
+      await cloudSave('wepost_documents', {
+        id: 'doc-' + Date.now(),
+        title,
+        cn: document.getElementById('doc-cn').value.trim(),
+        type: document.getElementById('doc-type').value,
+        url,
+        fileData,
+        fileType,
+        notes: document.getElementById('doc-notes').value.trim(),
+        createdAt: getTodayFormatted()
+      });
+      closeModal('modal-doc');
+      showToast('文件已新增並同步至雲端');
+    }
+
+    function renderDocuments() {
+      const q = (document.getElementById('doc-search').value || '').toLowerCase();
+      const typeF = document.getElementById('doc-type-filter').value;
+      const filtered = state.documents.filter(d => {
+        if (typeF && d.type !== typeF) return false;
+        if (q) return `${d.title} ${d.cn} ${d.notes}`.toLowerCase().includes(q);
+        return true;
+      });
+      const grid = document.getElementById('docs-grid');
+      grid.innerHTML = filtered.length ? filtered.map(d => `
+        <div class="soft-card rounded-2xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[11px] font-semibold border border-blue-100">${escapeHTML(d.type)}</span>
+              <span class="text-[11px] text-slate-400">${escapeHTML(d.createdAt)}</span>
+            </div>
+            <h4 class="text-sm font-bold text-slate-800 mb-1">${escapeHTML(d.title)}</h4>
+            ${d.cn ? `<p class="text-xs font-medium text-slate-500 mb-1">單號：${escapeHTML(d.cn)}</p>` : ''}
+            ${d.notes ? `<p class="text-xs text-slate-400">${escapeHTML(d.notes)}</p>` : ''}
+          </div>
+          <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+            ${d.url ? `<a href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg text-xs font-semibold flex items-center gap-1"><i data-lucide="external-link" class="w-3.5 h-3.5"></i> 開啟連結</a>` : ''}
+            ${d.fileData ? `<button onclick="previewUploadedDoc('${d.id}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold flex items-center gap-1"><i data-lucide="eye" class="w-3.5 h-3.5"></i> 預覽檔案</button>` : ''}
+            <button onclick="deleteDocument('${d.id}')" class="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-500 rounded-lg text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>`).join('') : `<div class="col-span-full soft-card rounded-2xl p-10 text-center text-slate-400 text-sm">尚無上傳任何文件或雲端連結</div>`;
+    }
+
+    function previewUploadedDoc(id) {
+      const d = state.documents.find(x => x.id === id);
+      if (!d || !d.fileData) return;
+      document.getElementById('preview-doc-title').textContent = d.title;
+      const body = document.getElementById('preview-doc-body');
+      if (d.fileType && d.fileType.startsWith('image/')) {
+        body.innerHTML = `<img src="${d.fileData}" class="max-w-full max-h-[70vh] rounded-lg shadow-sm" />`;
+      } else {
+        body.innerHTML = `<iframe src="${d.fileData}" class="w-full h-[70vh] rounded-lg border border-slate-200 bg-white"></iframe>`;
+      }
+      openModal('modal-preview-doc');
+    }
+
+    async function deleteDocument(id) {
+      if (await cloudDelete('wepost_documents', id)) showToast('已刪除文件記錄');
+    }
+
+    // 暴露給 inline onclick 使用
+    Object.assign(window, {
+      login, register, logout, saveMarkup, openUsers, saveRole,
+      switchTab, switchInvSubTab, openModal, closeModal,
+      openWorkflowModal, calcWorkflowPreviewPrice, saveWorkflow, toggleWfField, deleteWorkflow, copyQuoteMessage, sendWorkflowToDO, renderWorkflows,
+      addDOItemRow, removeDOItemRow, updateDOPreview, saveCurrentDO, printDO, clearDOForm,
+      openInvPickerModal, renderInvPicker, pickInventoryItem,
+      renderSavedDOs, viewSavedDO, printSavedDOFromModal, loadDOIntoEditor, deleteSavedDO,
+      renderInventory, toggleInvSelect, toggleSelectAllInv, toggleInvPOD, sendSelectedInventoryToDO,
+      openInvModal, saveInventoryRow, deleteInventoryRow,
+      openInvImportModal, handleCSVFileUpload, processBatchImport, exportInventoryCSV,
+      openDocModal, saveDocument, renderDocuments, previewUploadedDoc, deleteDocument,
+      quickMarkPOD, quickSendInvToDO
+    });
+
+    // 啟動
+    document.getElementById('do-date').value = getTodayFormatted();
+    renderDOItemsEditor();
+    updateDOPreview();
+    switchTab('dashboard');
+    initCloud();
+  </script>
+</body>
+</html>
