@@ -908,7 +908,7 @@
         <input id="lg-email" type="email" required placeholder="Email" class="w-full border rounded-xl px-3 py-2 text-sm">
         <input id="lg-pass" type="password" required placeholder="Password" class="w-full border rounded-xl px-3 py-2 text-sm">
         <button class="w-full bg-blue-500 text-white rounded-xl py-2 text-sm font-semibold">Log in</button>
-        <button type="button" onclick="register()" class="w-full text-sm text-blue-600 underline">First time? Enter your email and a new password, then tap here to register</button></form>`);
+        <p id="lg-msg" class="text-sm text-center text-rose-600"></p><button id="lg-reg" type="button" onclick="register()" class="w-full text-sm text-blue-600 underline">First time? Enter your email and a new password, then tap here to register</button></form>`);
     }
     async function login(e) {
       e.preventDefault();
@@ -919,12 +919,22 @@
     async function register() {
       const email = document.getElementById('lg-email').value.trim();
       const password = document.getElementById('lg-pass').value;
-      if (!email || password.length < 8) return showToast('Enter your email and a password of at least 8 characters', 'error');
-      const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) return showToast('Registration failed: ' + error.message, 'error');
-      if (!data.session) return showToast('Registration incomplete. Please contact the admin', 'error');
-      showToast('Registered. Please ask the admin to activate your account');
-      initCloud();
+      const msg = document.getElementById('lg-msg'), btn = document.getElementById('lg-reg');
+      const say = t => msg.textContent = t;
+      if (!email.includes('@') || password.length < 8) return say('Please fill in your email and a password of at least 8 characters above.');
+      btn.disabled = true;
+      say('Registering, please wait...');
+      try {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) return say('Registration failed: ' + error.message);
+        if (!data.session) return say('Registration incomplete. Please contact the admin.');
+        showToast('Registered');
+        await initCloud();
+      } catch (e) {
+        say('Something went wrong, please try again.');
+      } finally {
+        btn.disabled = false;
+      }
     }
     async function logout() { await sb.auth.signOut(); location.reload(); }
 
@@ -973,7 +983,7 @@
       if (!session) return showLogin();
       const { data: p, error } = await sb.from('wepost_profiles').select('role').eq('user_id', session.user.id).maybeSingle();
       const out = '<button onclick="logout()" class="text-sm text-blue-600 underline">Log out</button>';
-      if (error || !p) return gate(`<p class="mt-24 text-center text-sm">This account is not activated yet. ${out}</p>`);
+      if (error || !p) return gate(`<p class="mt-24 text-center text-sm">Registered, waiting for the admin to activate your account. Please refresh the page after activation. ${out}</p>`);
       if (p.role === 'customer') { await showCustomer(out); return autoSync(() => showCustomer(out)); }
       document.getElementById('gate')?.remove();
       document.querySelector('header h1').insertAdjacentHTML('afterend', document.getElementById('admin-out') ? '' : `<span id="admin-out">${out} <button onclick="openUsers()" class="text-sm text-blue-600 underline ml-2">帳號權限</button> <button onclick="previewCustomer()" class="text-sm text-blue-600 underline ml-2">客人畫面</button></span>`);
