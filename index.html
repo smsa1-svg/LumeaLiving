@@ -1215,6 +1215,8 @@
 
     // 導覽切換
     function switchTab(tabName) {
+      if (!goingBack && currentTab && currentTab !== tabName) navStack.push(currentTab);
+      currentTab = tabName;
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById(`tab-${tabName}`).classList.remove('hidden');
 
@@ -1346,6 +1348,7 @@
     function wfFee(w) { return Number(w.charge) || (Number(w.cost) || 0) * markup; }
 
     function renderWorkflows() {
+      renderSavedDOs();
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
       const months = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
@@ -1671,25 +1674,52 @@
       const id = await saveCurrentDO();
       if (id) openFeeForDO(id);
     }
-    function openFeeForDO(doId) {
-      const d = state.savedDOs.find(x => x.id === doId);
-      if (!d) return;
-      switchTab('workflow');
-      const w = state.workflows.find(x => x.doId === doId);
-      if (w) return openWorkflowModal(w.id);
-      openWorkflowModal();
+    let selectedDOIds = new Set();
+    const feeDOs = w => String(w.doId || '').split(',').filter(Boolean);
+    const feeOf = id => state.workflows.find(w => feeDOs(w).includes(id));
+    function toggleDOSelect(id, on) { if (on) selectedDOIds.add(id); else selectedDOIds.delete(id); renderSavedDOs(); }
+    function mergeDOFee() { openFeeForDO([...selectedDOIds].join(',')); }
+    function openFeeForDO(doIds) {
+      const ids = String(doIds).split(',');
+      const dos = state.savedDOs.filter(d => ids.includes(d.id));
+      if (!dos.length) return;
+      const linked = [...new Set(dos.map(d => feeOf(d.id)).filter(Boolean))];
+      if (linked.length > 1) return showToast('所選的 DO 已分別填過費用，請先到出貨任務刪掉多餘的記錄', 'error');
       const set = (f, v) => document.getElementById(f).value = v;
-      const [first, ...rest] = String(d.deliverTo || '').split('\n');
-      set('wf-do-id', doId);
-      set('wf-cn', d.ref);
-      set('wf-name', first || '');
-      set('wf-address', rest.join(', '));
-      set('wf-items', (d.items || []).map(i => `${i.desc} x${i.qty}`).join(', '));
-      const m = String(d.date || '').match(/^(\d{4})\D(\d{1,2})/);
-      if (m) set('wf-month', `${m[1]}-${m[2].padStart(2, '0')}`);
+      if (linked[0]) {
+        openWorkflowModal(linked[0].id);
+        set('wf-do-id', [...new Set([...feeDOs(linked[0]), ...dos.map(d => d.id)])].join(','));
+      } else {
+        openWorkflowModal();
+        const uniq = list => [...new Set(list.filter(Boolean))];
+        set('wf-do-id', dos.map(d => d.id).join(','));
+        set('wf-cn', uniq(dos.map(d => d.ref)).join(' / '));
+        set('wf-name', uniq(dos.map(d => String(d.deliverTo || '').split('\n')[0])).join(' / '));
+        set('wf-address', uniq(dos.map(d => String(d.deliverTo || '').split('\n').slice(1).join(', '))).join(' | '));
+        set('wf-items', dos.flatMap(d => d.items || []).map(i => `${i.desc} x${i.qty}`).join(', '));
+        const m = String(dos[0].date || '').match(/^(\d{4})\D(\d{1,2})/);
+        if (m) set('wf-month', `${m[1]}-${m[2].padStart(2, '0')}`);
+        if (state.workflows.some(x => !x.doId && dos.some(d => d.ref === x.cn))) showToast('這個 Ref 已有舊的費用記錄，請先檢查，避免重複計算', 'error');
+      }
       document.getElementById('wf-save-do').classList.add('hidden');
-      if (state.workflows.some(x => !x.doId && x.cn === d.ref)) showToast('這個 Ref 已有舊的費用記錄，請先檢查，避免重複計算', 'error');
+      selectedDOIds.clear();
+      renderSavedDOs();
     }
+
+    // 返回箭頭與瀏覽器返回鍵
+    let navStack = [], currentTab = '', goingBack = false;
+    function goBack() {
+      const open = document.querySelector('[id^="modal-"]:not(.hidden)');
+      if (open) return closeModal(open.id);
+      const layer = document.getElementById('cust-do') || document.getElementById('users-modal') || (document.getElementById('admin-out') && document.getElementById('gate'));
+      if (layer) return layer.remove();
+      goingBack = true;
+      switchTab(navStack.pop() || 'dashboard');
+      goingBack = false;
+    }
+    history.pushState(null, '');
+    window.addEventListener('popstate', () => { goBack(); history.pushState(null, ''); });
+    document.body.insertAdjacentHTML('beforeend', '<button onclick="goBack()" aria-label="返回" class="no-print fixed left-3 bottom-3 z-[96] bg-white border border-slate-300 shadow-lg rounded-full px-4 py-2 text-sm font-bold text-slate-700">← 返回</button>');
 
     function printDO() { updateDOPreview(); setPrintTitle(); window.print(); }
 
@@ -1742,11 +1772,15 @@
       const q = (document.getElementById('saved-do-search').value || '').toLowerCase();
       const filtered = state.savedDOs.filter(d => !q || `${d.ref} ${d.date} ${d.deliverTo} ${(d.items || []).map(i => i.desc + ' ' + i.mark).join(' ')}`.toLowerCase().includes(q));
       const grid = document.getElementById('saved-dos-grid');
+      selectedDOIds = new Set([...selectedDOIds].filter(id => state.savedDOs.some(d => d.id === id)));
+      if (!document.getElementById('do-merge-bar')) grid.insertAdjacentHTML('beforebegin', '<div id="do-merge-bar" class="my-3"></div>');
+      document.getElementById('do-merge-bar').innerHTML = selectedDOIds.size ? `<button onclick="mergeDOFee()" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold">已選 ${selectedDOIds.size} 張｜合併填費用</button>` : '';
       grid.innerHTML = filtered.length ? filtered.map(d => {
         const total = (d.items || []).reduce((s, i) => s + (parseInt(i.qty) || 0), 0);
         return `
           <div class="soft-card rounded-2xl p-5 flex flex-col justify-between">
             <div>
+              <label class="flex items-center gap-2 text-xs text-slate-500 mb-2 cursor-pointer"><input type="checkbox" ${selectedDOIds.has(d.id) ? 'checked' : ''} onchange="toggleDOSelect('${d.id}', this.checked)"> 勾選合併費用</label>
               <div class="flex items-center justify-between mb-2">
                 <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">${escapeHTML(d.ref)}</span>
                 <span class="text-xs text-slate-400">${escapeHTML(d.date)}</span>
@@ -1755,6 +1789,8 @@
               <div class="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-600 mb-3 flex justify-between font-semibold">
                 <span>共 ${(d.items || []).length} 項商品</span><span>Total QTY: ${total}</span>
               </div>
+              <ul class="text-xs text-slate-700 space-y-1 mb-3">${(d.items || []).map(i => `<li class="flex justify-between gap-2"><span>${escapeHTML(i.desc)} <span class="text-slate-400">${escapeHTML(i.mark)}</span></span><span class="shrink-0 font-semibold">× ${escapeHTML(i.qty)}</span></li>`).join('')}</ul>
+              ${feeOf(d.id) ? `<p class="text-xs font-bold text-amber-700 mb-2">收費 RM ${(wfFee(feeOf(d.id)) + (Number(feeOf(d.id).labor) || 0)).toFixed(2)}${feeDOs(feeOf(d.id)).length > 1 ? `（${feeDOs(feeOf(d.id)).length} 張 DO 合併）` : ''}</p>` : ''}
             </div>
             <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
               <button onclick="viewSavedDO('${d.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">檢視/列印</button>
@@ -2152,6 +2188,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      toggleDOSelect, mergeDOFee, goBack,
       setCustFilter,
       uploadSigned, openSigned,
       loadInvFile, downloadInvTemplate, openInvImportModal,
