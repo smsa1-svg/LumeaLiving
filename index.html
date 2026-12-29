@@ -193,9 +193,9 @@
     @media screen and (max-width: 640px) {
       body { padding-bottom: 72px; }
       input:not([type="checkbox"]):not([type="file"]), select, textarea { font-size: 16px !important; }
-      [id^="modal-"] { padding: 8px !important; }
-      [id^="modal-"] > div { max-height: 94vh; overflow-y: auto; }
-      [id^="modal-"] .grid { grid-template-columns: 1fr !important; }
+      .fixed[id^="modal-"] { padding: 8px !important; }
+      .fixed[id^="modal-"] > div { max-height: 94vh; overflow-y: auto; }
+      .fixed[id^="modal-"] .grid { grid-template-columns: 1fr !important; }
       .inv-table, .inv-table tbody, .inv-table tr, .inv-table td { display: block; width: 100%; min-width: 0 !important; }
       .inv-table thead { display: none; }
       .inv-table tr { border-bottom: 8px solid #EFF6FF; padding: 6px 0; }
@@ -1751,7 +1751,7 @@
     // 返回箭頭與瀏覽器返回鍵
     let navStack = [], currentTab = '', goingBack = false;
     function goBack() {
-      const open = document.querySelector('[id^="modal-"]:not(.hidden)');
+      const open = document.querySelector('.fixed[id^="modal-"]:not(.hidden)');
       if (open) return closeModal(open.id);
       const layer = document.getElementById('cust-do') || document.getElementById('users-modal') || (document.getElementById('admin-out') && document.getElementById('gate'));
       if (layer) return layer.remove();
@@ -1761,7 +1761,7 @@
     }
     history.pushState(null, '');
     window.addEventListener('popstate', () => { goBack(); history.pushState(null, ''); });
-    document.body.insertAdjacentHTML('beforeend', '<button onclick="goBack()" aria-label="返回" class="no-print fixed left-3 bottom-3 z-[96] bg-white border border-slate-300 shadow-lg rounded-full px-4 py-2 text-sm font-bold text-slate-700">← 返回</button>');
+    document.querySelector('header h1').parentElement.parentElement.insertAdjacentHTML('afterbegin', '<button onclick="goBack()" aria-label="返回上一頁" class="no-print shrink-0 bg-white border border-slate-300 shadow-sm rounded-xl px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 whitespace-nowrap">← 返回</button>');
 
     function printDO() { updateDOPreview(); setPrintTitle(); window.print(); }
 
