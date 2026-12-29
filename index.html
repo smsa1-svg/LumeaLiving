@@ -1042,7 +1042,7 @@
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
       gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">Stock &amp; Charges</h1>${out}</div>
         <h2 class="text-sm font-semibold">Goods &amp; Delivery Charges</h2>${combinedHTML(data.inventory, data.quotes, false)}
-        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewCustomerDO(${i})" class="text-blue-600 underline shrink-0">View</button></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div></div>`);
+        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div></div>`);
     }
 
     async function saveMarkup(v) {
@@ -1278,7 +1278,6 @@
     function wfFee(w) { return Number(w.charge) || (Number(w.cost) || 0) * markup; }
 
     function renderWorkflows() {
-      renderCombined();
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
       const months = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
@@ -1583,7 +1582,7 @@
         items: doItems.filter(it => it.desc || it.mark).map(it => ({ ...it })),
         savedAt: `${getTodayFormatted()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
       };
-      await cloudSave('wepost_saved_dos', record);
+      await cloudSave('wepost_saved_dos', { ...state.savedDOs.find(x => x.id === record.id), ...record });
       currentEditingDOId = record.id;
       document.getElementById('do-editing-indicator').classList.remove('hidden');
       showToast('DO 已保存並同步至雲端');
@@ -1611,7 +1610,28 @@
         document.getElementById('subtab-btn-docs').parentElement.insertAdjacentHTML('afterend', '<details id="docs-do-list" class="soft-card rounded-2xl p-4 text-sm"></details>');
         box = document.getElementById('docs-do-list');
       }
-      box.innerHTML = `<summary class="font-semibold cursor-pointer">已保存的 DO (${state.savedDOs.length})</summary>` + state.savedDOs.map(d => `<div class="flex justify-between gap-2 py-2 border-t border-slate-100"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewSavedDO('${d.id}')" class="text-blue-600 underline shrink-0">檢視/列印</button></div>`).join('');
+      box.innerHTML = `<summary class="font-semibold cursor-pointer">已保存的 DO (${state.savedDOs.length})</summary>` + state.savedDOs.map(d => `<div class="flex justify-between gap-2 py-2 border-t border-slate-100"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewSavedDO('${d.id}')" class="text-blue-600 underline shrink-0">檢視/列印</button>
+              <label class="px-2.5 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold rounded-lg cursor-pointer">${d.signed ? '更換回簽' : '上傳回簽'}<input type="file" accept="image/*,application/pdf" class="hidden" onchange="uploadSigned('${d.id}', this)"></label>
+              ${d.signed ? `<button onclick="openSigned('${d.id}')" class="px-2.5 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg">✓ 已回簽（查看）</button>` : ''}</div>`).join('');
+    }
+
+    async function uploadSigned(id, input) {
+      const file = input.files[0], d = state.savedDOs.find(x => x.id === id);
+      if (!file || !d) return;
+      if (file.size > 10 * 1024 * 1024) return showToast('檔案要小於 10MB', 'error');
+      const path = `${id}/${Date.now()}.${file.name.split('.').pop().toLowerCase()}`;
+      const { error } = await sb.storage.from('do-signed').upload(path, file);
+      if (error) return showToast('上傳失敗：' + error.message, 'error');
+      await cloudSave('wepost_saved_dos', { ...d, signed: path });
+      showToast('回簽已上傳');
+    }
+    async function openSigned(id) {
+      const d = [...state.savedDOs, ...custDOs].find(x => x.id === id);
+      if (!d?.signed) return;
+      const win = window.open('', '_blank');
+      const { data, error } = await sb.storage.from('do-signed').createSignedUrl(d.signed, 300);
+      if (error || !win) { win?.close(); return showToast('Cannot open file', 'error'); }
+      win.location = data.signedUrl;
     }
 
     function renderSavedDOs() {
@@ -1727,7 +1747,6 @@
 
     function renderInventory() {
       renderStageBar();
-      renderCombined();
       const cnSel = document.getElementById('inv-filter-cn');
       const prevCN = cnSel.value;
       const cns = [...new Set(state.inventory.map(r => r.cn).filter(Boolean))];
@@ -2029,6 +2048,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      uploadSigned, openSigned,
       loadInvFile, downloadInvTemplate, openInvImportModal,
       addForCN,
       setStage,
