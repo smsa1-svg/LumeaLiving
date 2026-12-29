@@ -189,6 +189,7 @@
     .text-slate-400 { color:#64748b !important; }
     @media print { body.cust-printing > *:not(#cust-print) { display:none !important; } }
   </style>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -693,7 +694,8 @@
         <h3 id="inv-modal-title" class="text-base font-bold text-slate-800">新增庫存記錄</h3>
         <button onclick="closeModal('modal-inv')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <button type="button" onclick="closeModal('modal-inv'); openInvImportModal()" class="block mx-6 mt-4 text-sm font-semibold text-blue-600 underline">很多筆？用檔案批次匯入</button>
+        <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <input type="hidden" id="inv-id" />
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">CHINA JOB DATE</label>
@@ -824,6 +826,11 @@
           <p class="font-mono text-[11px]">CHINA JOB DATE | SUBANG INBOUND DATE | CN | SKU | PRODUCT NAME | QTY | DELIVERY DATE | LOCATION | POD | REMARKS</p>
         </div>
         <input id="inv-csv-file" type="file" accept=".csv,.tsv,.txt" onchange="handleCSVFileUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700" />
+        <div class="mb-3 text-sm space-y-2">
+          <label class="block font-semibold">選擇檔案（.xlsx / .xls / .csv）<input type="file" accept=".xlsx,.xls,.csv" onchange="loadInvFile(this)" class="block mt-1 text-sm font-normal"></label>
+          <button type="button" onclick="downloadInvTemplate()" class="text-blue-600 underline">下載空白範本</button>
+          <p class="text-slate-500">選好檔案後，先在下面檢查內容，再按匯入。</p>
+        </div>
         <textarea id="inv-paste-area" rows="6" placeholder="直接從 Excel / Google Sheets 複製並貼上於此..." class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"></textarea>
       </div>
       <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 rounded-b-2xl">
@@ -1848,6 +1855,39 @@
     }
 
     // 匯入/匯出 CSV
+    const INV_HEADERS = ['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'DELIVERY DATE', 'LOCATION', 'POD', 'REMARKS'];
+    async function loadInvFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const area = document.getElementById('inv-paste-area');
+      area.value = '';
+      try {
+        if (/\.csv$/i.test(file.name)) area.value = (await file.text()).replace(/^\uFEFF/, '');
+        else {
+          const wb = XLSX.read(await file.arrayBuffer());
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', blankrows: false });
+          area.value = rows.map(r => Array.from({ length: 10 }, (_, i) => {
+            let v = r[i] ?? '';
+            if ([0, 1, 6].includes(i) && typeof v === 'number') {
+              const d = XLSX.SSF.parse_date_code(v);
+              v = `${String(d.d).padStart(2, '0')}/${String(d.m).padStart(2, '0')}/${d.y}`;
+            }
+            return String(v).replace(/[\t\r\n]+/g, ' ').replace(/^"/, "'");
+          }).join('\t')).join('\n');
+        }
+        showToast('檔案已讀取，請檢查後按匯入');
+      } catch (e) {
+        showToast('讀不到這個檔案', 'error');
+      }
+      input.value = '';
+    }
+    function downloadInvTemplate() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + INV_HEADERS.join(',') + '\n'], { type: 'text/csv' }));
+      a.download = 'inventory_template.csv';
+      a.click();
+    }
+
     function openInvImportModal() { document.getElementById('inv-paste-area').value = ''; openModal('modal-inv-import'); }
     function handleCSVFileUpload(e) {
       const f = e.target.files[0]; if (!f) return;
@@ -1989,6 +2029,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      loadInvFile, downloadInvTemplate, openInvImportModal,
       addForCN,
       setStage,
       applyMarkup,
