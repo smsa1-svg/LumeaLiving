@@ -437,6 +437,10 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Pick up address (選填，只供內部查看，不會印出)</label>
             <input id="do-pickup" type="text" oninput="updateDOPreview()" placeholder="e.g. Marssenger, 84 & 86, Jalan SS 2/55..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">REMARKS / 單號（客人看得到，保存後回填庫存和財務備註，不印在 DO）</label>
+            <input id="do-remarks" type="text" placeholder="e.g. SDCS9452307" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
 
           <!-- 商品明細 -->
           <div class="pt-3 border-t border-slate-100">
@@ -1097,9 +1101,9 @@
       const badge = { '未到倉': ['Not Arrived', '#b91c1c;background:#fee2e2'], '在倉': ['In Warehouse', '#1d4ed8;background:#dbeafe'], '已派達': ['Delivered', '#047857;background:#d1fae5'] };
       const rows = custInv.filter(r => matchStage(r, custFilter)).map(r => {
         const [label, color] = badge[stockStage(r)];
-        return `<tr>${[r.chinaDate, r.inboundDate, r.cn, r.sku, r.name, r.qty].map(c => `<td>${escapeHTML(c)}</td>`).join('')}<td><span style="color:${color};padding:2px 8px;border-radius:6px;white-space:nowrap">${label}</span></td><td>${dateCell(r)}</td><td>${escapeHTML(r.location)}</td><td>${escapeHTML(r.pod || '-')}</td></tr>`;
-      }).join('') || '<tr><td colspan="10">No records</td></tr>';
-      return `<div class="flex flex-wrap gap-2 mb-2">${buttons}</div><div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'STATUS', 'DELIVERY DATE', 'LOCATION', 'POD'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+        return `<tr>${[r.chinaDate, r.inboundDate, r.cn, r.sku, r.name, r.qty].map(c => `<td>${escapeHTML(c)}</td>`).join('')}<td><span style="color:${color};padding:2px 8px;border-radius:6px;white-space:nowrap">${label}</span></td><td>${dateCell(r)}</td><td>${escapeHTML(r.location)}</td><td>${escapeHTML(r.pod || '-')}</td><td>${escapeHTML(r.remarks)}</td></tr>`;
+      }).join('') || '<tr><td colspan="11">No records</td></tr>';
+      return `<div class="flex flex-wrap gap-2 mb-2">${buttons}</div><div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'STATUS', 'DELIVERY DATE', 'LOCATION', 'POD', 'REMARKS'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     async function showCustomer(out, preview) {
@@ -1660,13 +1664,22 @@
         mustComplete: document.getElementById('do-must-complete').value.trim(),
         deliverTo,
         pickup: document.getElementById('do-pickup').value.trim(),
+        remarks: document.getElementById('do-remarks').value.trim(),
         items: doItems.filter(it => it.desc || it.mark).map(it => ({ ...it })),
         savedAt: `${getTodayFormatted()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
       };
-      await cloudSave('wepost_saved_dos', { ...state.savedDOs.find(x => x.id === record.id), ...record });
+      const previous = state.savedDOs.find(x => x.id === record.id);
+      await cloudSave('wepost_saved_dos', { ...previous, ...record });
+      let filled = 0;
+      if (record.remarks) {
+        const matches = state.inventory.filter(r => r.sku && record.items.some(i => String(i.mark).trim() === r.sku || String(i.desc).includes(r.sku)));
+        for (const r of matches) { await cloudSave('wepost_inventory', { ...r, remarks: record.remarks }); filled++; }
+        const w = feeOf(record.id);
+        if (w && (!w.billRef || w.billRef === previous?.remarks)) await cloudSave('wepost_workflows', { ...w, billRef: record.remarks });
+      }
       currentEditingDOId = record.id;
       document.getElementById('do-editing-indicator').classList.remove('hidden');
-      showToast('DO 已保存並同步至雲端');
+      showToast(record.remarks ? `DO 已保存，備註回填了 ${filled} 筆庫存` : 'DO 已保存並同步至雲端');
       return record.id;
     }
 
@@ -1701,6 +1714,8 @@
         if (m) set('wf-month', `${m[1]}-${m[2].padStart(2, '0')}`);
         if (state.workflows.some(x => !x.doId && dos.some(d => d.ref === x.cn))) showToast('這個 Ref 已有舊的費用記錄，請先檢查，避免重複計算', 'error');
       }
+      const billRef = document.getElementById('wf-bill-ref');
+      if (!billRef.value) billRef.value = [...new Set(dos.map(d => d.remarks).filter(Boolean))].join(' / ');
       document.getElementById('wf-save-do').classList.add('hidden');
       selectedDOIds.clear();
       renderSavedDOs();
@@ -1732,6 +1747,7 @@
       document.getElementById('do-must-on').checked = false;
       document.getElementById('do-deliver-to').value = '';
       document.getElementById('do-pickup').value = '';
+      document.getElementById('do-remarks').value = '';
       doItems = [{ desc: '', mark: '', qty: 1 }];
       renderDOItemsEditor();
       updateDOPreview();
@@ -1829,6 +1845,7 @@
       document.getElementById('do-must-on').checked = d.mustOn ?? !!d.mustComplete;
       document.getElementById('do-deliver-to').value = d.deliverTo || '';
       document.getElementById('do-pickup').value = d.pickup || '';
+      document.getElementById('do-remarks').value = d.remarks || '';
       doItems = (d.items || []).map(it => ({ ...it }));
       renderDOItemsEditor();
       updateDOPreview();
