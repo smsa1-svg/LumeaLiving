@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WePost 出貨、DO 與庫存管理系統 | Soft Pastel Edition</title>
+  <title>Lumea Living Delivery</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚚</text></svg>">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -645,7 +645,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">客戶 / 收件人姓名 <span class="text-rose-400">*</span></label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">客戶 / 收件人姓名</label>
             <input id="wf-name" type="text" placeholder="Ibath / Wincent" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
           </div>
           <div>
@@ -891,26 +891,26 @@
     }
     function showLogin() {
       gate(`<form onsubmit="login(event)" class="max-w-xs mx-auto mt-24 bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
-        <h2 class="font-bold">Lumea Living 出貨登入</h2>
+        <h2 class="font-bold">Lumea Living Delivery Login</h2>
         <input id="lg-email" type="email" required placeholder="Email" class="w-full border rounded-xl px-3 py-2 text-sm">
-        <input id="lg-pass" type="password" required placeholder="密碼" class="w-full border rounded-xl px-3 py-2 text-sm">
-        <button class="w-full bg-blue-500 text-white rounded-xl py-2 text-sm font-semibold">登入</button>
-        <button type="button" onclick="register()" class="w-full text-sm text-blue-600 underline">第一次使用？填好 Email 和新密碼後按這裡註冊</button></form>`);
+        <input id="lg-pass" type="password" required placeholder="Password" class="w-full border rounded-xl px-3 py-2 text-sm">
+        <button class="w-full bg-blue-500 text-white rounded-xl py-2 text-sm font-semibold">Log in</button>
+        <button type="button" onclick="register()" class="w-full text-sm text-blue-600 underline">First time? Enter your email and a new password, then tap here to register</button></form>`);
     }
     async function login(e) {
       e.preventDefault();
       const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('lg-email').value, password: document.getElementById('lg-pass').value });
-      if (error) return showToast('登入失敗：' + error.message, 'error');
+      if (error) return showToast('Login failed: ' + error.message, 'error');
       initCloud();
     }
     async function register() {
       const email = document.getElementById('lg-email').value.trim();
       const password = document.getElementById('lg-pass').value;
-      if (!email || password.length < 8) return showToast('請填 Email，密碼至少 8 個字', 'error');
+      if (!email || password.length < 8) return showToast('Enter your email and a password of at least 8 characters', 'error');
       const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) return showToast('註冊失敗：' + error.message, 'error');
-      if (!data.session) return showToast('註冊未完成，請聯絡管理員', 'error');
-      showToast('註冊成功，請通知管理員開通');
+      if (error) return showToast('Registration failed: ' + error.message, 'error');
+      if (!data.session) return showToast('Registration incomplete. Please contact the admin', 'error');
+      showToast('Registered. Please ask the admin to activate your account');
       initCloud();
     }
     async function logout() { await sb.auth.signOut(); location.reload(); }
@@ -959,8 +959,8 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return showLogin();
       const { data: p, error } = await sb.from('wepost_profiles').select('role').eq('user_id', session.user.id).maybeSingle();
-      const out = '<button onclick="logout()" class="text-sm text-blue-600 underline">登出</button>';
-      if (error || !p) return gate(`<p class="mt-24 text-center text-sm">此帳號尚未開通。 ${out}</p>`);
+      const out = '<button onclick="logout()" class="text-sm text-blue-600 underline">Log out</button>';
+      if (error || !p) return gate(`<p class="mt-24 text-center text-sm">This account is not activated yet. ${out}</p>`);
       if (p.role === 'customer') { await showCustomer(out); return autoSync(() => showCustomer(out)); }
       document.getElementById('gate')?.remove();
       document.querySelector('header h1').insertAdjacentHTML('afterend', document.getElementById('admin-out') ? '' : `<span id="admin-out">${out} <button onclick="openUsers()" class="text-sm text-blue-600 underline ml-2">帳號權限</button> <button onclick="previewCustomer()" class="text-sm text-blue-600 underline ml-2">客人畫面</button></span>`);
@@ -978,7 +978,7 @@
     function viewCustomerDO(i) {
       const d = custDOs[i];
       document.getElementById('cust-do')?.remove();
-      document.body.insertAdjacentHTML('beforeend', `<div id="cust-do" class="no-print fixed inset-0 z-[95] bg-slate-900/50 overflow-auto p-4"><div class="max-w-3xl mx-auto bg-white rounded-2xl p-4"><div class="flex justify-end gap-4 mb-3"><button onclick="printCustomerDO(${i})" class="text-blue-600 underline">列印 / 存 PDF</button><button onclick="document.getElementById('cust-do').remove()">關閉</button></div><div class="do-paper">${generateDOHTML(d)}</div></div></div>`);
+      document.body.insertAdjacentHTML('beforeend', `<div id="cust-do" class="no-print fixed inset-0 z-[95] bg-slate-900/50 overflow-auto p-4"><div class="max-w-3xl mx-auto bg-white rounded-2xl p-4"><div class="flex justify-end gap-4 mb-3"><button onclick="printCustomerDO(${i})" class="text-blue-600 underline">Print / Save PDF</button><button onclick="document.getElementById('cust-do').remove()">Close</button></div><div class="do-paper">${generateDOHTML(d)}</div></div></div>`);
     }
     function printCustomerDO(i) {
       document.getElementById('cust-print')?.remove();
@@ -990,16 +990,52 @@
       await showCustomer('<button onclick="document.getElementById(\'gate\').remove()" class="text-sm text-blue-600 underline">返回管理員畫面</button>', true);
     }
 
+    function combinedHTML(inv, quotes, edit) {
+      const groups = new Map();
+      const group = cn => { if (!groups.has(cn)) groups.set(cn, { items: [], quotes: [] }); return groups.get(cn); };
+      inv.forEach(r => group(String(r.cn || '').trim()).items.push(r));
+      quotes.forEach(q => {
+        const cn = String(q.cn || '').trim();
+        group(cn.split('/').map(x => x.trim()).find(x => groups.has(x)) || cn).quotes.push(q);
+      });
+      const link = (call, text) => `<button onclick="${call}" class="text-xs text-blue-600 underline">${text}</button>`;
+      const money = n => 'RM ' + (Number(n) || 0).toFixed(2);
+      const waiting = g => g.items.some(r => stockStage(r) === '未到倉') ? 1 : 0;
+      return [...groups].sort((a, b) => waiting(b[1]) - waiting(a[1]) || b[0].localeCompare(a[0])).map(([cn, g]) => {
+        const sum = k => g.quotes.reduce((n, q) => n + (Number(q[k]) || 0), 0);
+        const heads = ['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'SKU', 'PRODUCT NAME', 'QTY', 'STATUS', 'DELIVERY DATE', 'LOCATION', 'POD', ...(edit ? ['REMARKS', ''] : [])];
+        const stageEN = { '未到倉': 'Not Arrived', '在倉': 'In Warehouse', '已派達': 'Delivered' };
+        const rows = g.items.map(r => `<tr>${[r.chinaDate, r.inboundDate, r.sku, r.name, r.qty, stageEN[stockStage(r)] || stockStage(r), r.deliveryDate, r.location, r.pod || '-', ...(edit ? [r.remarks] : [])].map(c => `<td>${escapeHTML(c)}</td>`).join('')}${edit ? `<td>${link(`openInvModal('${r.id}')`, '編輯')}</td>` : ''}</tr>`).join('');
+        return `<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="flex flex-wrap justify-between gap-2 p-3 text-sm"><strong>${escapeHTML(cn)}</strong>
+            <span>${g.quotes.length ? `Delivery ${money(sum('fee'))} | Labour ${money(sum('labor'))} | <strong>Total ${money(sum('total'))}</strong>` : 'No quote yet'}
+            ${edit ? ' ' + (g.quotes.length ? g.quotes.map(q => link(`openWorkflowModal('${q.id}')`, '改費用')).join(' ') : link(`addForCN('${encodeURIComponent(cn).replace(/'/g, '%27')}', 'fee')`, '填費用')) + ' ' + link(`addForCN('${encodeURIComponent(cn).replace(/'/g, '%27')}', 'item')`, '+ 貨物') : ''}</span></div>
+          ${rows ? `<div class="overflow-x-auto"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : ''}</div>`;
+      }).join('') || '<p class="text-sm">No records</p>';
+    }
+    function addForCN(code, type) {
+      const cn = decodeURIComponent(code);
+      if (type === 'fee') { openWorkflowModal(); document.getElementById('wf-cn').value = cn; }
+      else { openInvModal(); document.getElementById('inv-cn').value = cn; }
+    }
+    function renderCombined() {
+      let box = document.getElementById('combined');
+      if (!box) {
+        document.getElementById('tab-inventory').insertAdjacentHTML('afterbegin', '<details id="combined" open class="soft-card rounded-2xl p-4"><summary class="font-semibold text-sm cursor-pointer">合併總覽（按 CN）</summary><div id="combined-body" class="space-y-3 mt-3"></div></details>');
+        box = document.getElementById('combined');
+      }
+      const quotes = state.workflows.map(w => ({ id: w.id, cn: w.cn, fee: wfFee(w), labor: Number(w.labor) || 0, total: wfFee(w) + (Number(w.labor) || 0) }));
+      document.getElementById('combined-body').innerHTML = combinedHTML(state.inventory, quotes, true);
+    }
+
     async function showCustomer(out, preview) {
       if (!preview) { document.querySelector('header')?.remove(); document.querySelector('main')?.remove(); }
       const { data, error } = await sb.rpc('wepost_customer_view');
-      if (error) return gate(`<p class="mt-24 text-center text-sm">讀取失敗，請稍後再試。 ${out}</p>`);
+      if (error) return gate(`<p class="mt-24 text-center text-sm">Could not load data. Please try again later. ${out}</p>`);
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
-      gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">庫存與報價</h1>${out}</div>
-        <h2 class="text-sm font-semibold">運費報價</h2>${table(['CN', '月份', '商品', '運費 (RM)', '人力費 (RM)', '合計 (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)]))}
-        <h2 class="text-sm font-semibold">未到倉</h2>${table(['CN', 'SKU', '產品', 'QTY'], data.inventory.filter(r => stockStage(r) === '未到倉').map(r => [r.cn, r.sku, r.name, r.qty]))}
-        <h2 class="text-sm font-semibold">全部庫存</h2>${table(['CN', 'SKU', '產品', 'QTY', '入倉日', '派送日', '地點', '簽收'], data.inventory.map(r => [r.cn, r.sku, r.name, r.qty, r.inboundDate, r.deliveryDate, r.location, r.pod || '-']))}
-        <h2 class="text-sm font-semibold">出貨單 DO</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewCustomerDO(${i})" class="text-blue-600 underline shrink-0">檢視</button></div>`).join('') || '<p class="py-3 text-sm">暫無記錄</p>'}</div></div>`);
+      gate(`<div class="max-w-5xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">Stock &amp; Charges</h1>${out}</div>
+        <h2 class="text-sm font-semibold">Goods &amp; Delivery Charges</h2>${combinedHTML(data.inventory, data.quotes, false)}
+        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><button onclick="viewCustomerDO(${i})" class="text-blue-600 underline shrink-0">View</button></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div></div>`);
     }
 
     async function saveMarkup(v) {
@@ -1235,6 +1271,7 @@
     function wfFee(w) { return Number(w.charge) || (Number(w.cost) || 0) * markup; }
 
     function renderWorkflows() {
+      renderCombined();
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
       const months = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
@@ -1375,7 +1412,7 @@
       const id = document.getElementById('wf-id').value;
       const cn = document.getElementById('wf-cn').value.trim();
       const name = document.getElementById('wf-name').value.trim();
-      if (!cn || !name) return showToast('請填寫 CN 與收件人姓名', 'error');
+      if (!cn) return showToast('請填寫 CN', 'error');
       const data = {
         id: id || 'wf-' + Date.now(),
         cn,
@@ -1683,6 +1720,7 @@
 
     function renderInventory() {
       renderStageBar();
+      renderCombined();
       const cnSel = document.getElementById('inv-filter-cn');
       const prevCN = cnSel.value;
       const cns = [...new Set(state.inventory.map(r => r.cn).filter(Boolean))];
@@ -1951,6 +1989,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      addForCN,
       setStage,
       applyMarkup,
       login, register, logout, previewCustomer, viewCustomerDO, printCustomerDO, saveMarkup, openUsers, saveRole,
