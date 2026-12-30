@@ -1368,7 +1368,19 @@
     function mergedInfo(w) {
       const dos = feeDOs(w).map(id => state.savedDOs.find(d => d.id === id)).filter(Boolean);
       if (dos.length < 2) return '';
-      return `<div class="text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-lg p-2 mb-2">🔗 合併賬單（${dos.length} 張 DO）${dos.map(d => `<div class="font-normal">${escapeHTML(d.ref)} · ${escapeHTML(d.date)} · ${escapeHTML(String(d.deliverTo || '').split('\n')[0])}</div>`).join('')}<div>${dos.length} 張合計收費 RM ${(wfFee(w) + wfLabor(w)).toFixed(2)}｜成本 ${Number(w.cost) ? 'RM ' + Number(w.cost).toFixed(2) : '未填'}</div></div>`;
+      return `<div class="flex flex-wrap items-center gap-1.5 mb-2 text-xs"><span class="font-bold text-violet-700">🔗 合併 ${dos.length} 張</span>${dos.map((d, n) => `<button onclick="viewSavedDO('${d.id}')" class="px-2 py-1 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 font-semibold">DO ${n + 1} · ${escapeHTML(d.date)} →</button>`).join('')}</div>`;
+    }
+    // 合併的 DO 卡片框在一起
+    function groupMergedCards(grid) {
+      state.workflows.filter(w => feeDOs(w).length > 1).forEach(w => {
+        const cards = feeDOs(w).map(id => grid.querySelector(`[data-do="${id}"]`)).filter(Boolean);
+        if (!cards.length) return;
+        const box = document.createElement('div');
+        box.className = 'col-span-full rounded-2xl border-2 border-violet-300 bg-violet-50 p-3';
+        box.innerHTML = `<div class="flex flex-wrap justify-between gap-2 mb-3 text-sm text-violet-800"><strong>🔗 合併賬單（${feeDOs(w).length} 張 DO）</strong><span><strong>合計收費 RM ${(wfFee(w) + wfLabor(w)).toFixed(2)}</strong>｜成本 ${Number(w.cost) ? 'RM ' + Number(w.cost).toFixed(2) : '未填'}</span></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>`;
+        cards[0].before(box);
+        cards.forEach(c => box.lastElementChild.appendChild(c));
+      });
     }
     function renderCostAlert() {
       let box = document.getElementById('cost-alert');
@@ -1876,7 +1888,7 @@
       grid.innerHTML = filtered.length ? filtered.map(d => {
         const total = (d.items || []).reduce((s, i) => s + (parseInt(i.qty) || 0), 0);
         return `
-          <div class="soft-card rounded-2xl p-5 flex flex-col justify-between">
+          <div data-do="${d.id}" class="soft-card rounded-2xl p-5 flex flex-col justify-between">
             <div>
               <label class="flex items-center gap-2 text-xs text-slate-500 mb-2 cursor-pointer"><input type="checkbox" ${selectedDOIds.has(d.id) ? 'checked' : ''} onchange="toggleDOSelect('${d.id}', this.checked)"> 勾選合併費用</label>
               <div class="flex items-center justify-between mb-2">
@@ -1890,7 +1902,6 @@
               <ul class="text-xs text-slate-700 space-y-1 mb-3">${(d.items || []).map(i => `<li class="flex justify-between gap-2"><span>${escapeHTML(i.desc)} <span class="text-slate-400">${escapeHTML(i.mark)}</span></span><span class="shrink-0 font-semibold">× ${escapeHTML(i.qty)}</span></li>`).join('')}</ul>
               <p class="mb-2"><span class="text-xs font-bold px-2 py-0.5 rounded-full ${!feeOf(d.id) ? 'bg-slate-100 text-slate-600' : feeOf(d.id).billed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${!feeOf(d.id) ? '未填費用' : feeOf(d.id).billed ? '✓ 已收 WePost 賬單' : '未收 WePost 賬單'}</span>${feeOf(d.id)?.noCharge ? ' <span class="text-xs font-bold text-slate-500">不向客人收費</span>' : ''}</p>
               ${feeOf(d.id)?.feeNote ? `<p class="text-xs text-slate-500 mb-2">備註：${escapeHTML(feeOf(d.id).feeNote)}</p>` : ''}
-              ${feeOf(d.id) && feeDOs(feeOf(d.id)).length > 1 ? mergedInfo(feeOf(d.id)) : ''}
               ${feeOf(d.id) && feeDOs(feeOf(d.id)).length < 2 ? `<p class="text-xs font-bold text-amber-700 mb-2">收費 RM ${(wfFee(feeOf(d.id)) + wfLabor(feeOf(d.id))).toFixed(2)}${feeDOs(feeOf(d.id)).length > 1 ? `（${feeDOs(feeOf(d.id)).length} 張 DO 合併）` : ''}</p>` : ''}
             </div>
             <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
@@ -1901,6 +1912,7 @@
             </div>
           </div>`;
       }).join('') : `<div class="col-span-full soft-card rounded-2xl p-10 text-center text-slate-400 text-sm">尚無已保存的 DO 記錄</div>`;
+      groupMergedCards(grid);
     }
 
     function viewSavedDO(id) {
