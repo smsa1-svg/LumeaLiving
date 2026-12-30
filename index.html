@@ -662,7 +662,7 @@
             <input id="wf-cost" type="number" step="0.01" min="0" oninput="calcWorkflowPreviewPrice()" placeholder="250.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200" />
             <p class="text-[11px] text-emerald-600 font-semibold mt-1">+30% 報價：<span id="wf-price-preview">RM 0.00</span></p>
           </div>
-          <div><label class="block text-xs font-semibold text-slate-600 mb-1">實際給客人費用 (RM)</label><input id="wf-charge" type="number" step="0.01" min="0" placeholder="留空 = 用加價報價" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /><button type="button" onclick="applyMarkup()" class="mt-1 text-xs text-blue-600 underline">套用加價後的價格</button></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">實際給客人費用 (RM)</label><input id="wf-charge" type="number" step="0.01" min="0" placeholder="留空 = 0" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /><button type="button" onclick="applyMarkup()" class="mt-1 text-xs text-blue-600 underline">套用加價後的價格</button></div>
           <div><label class="block text-xs font-semibold text-slate-600 mb-1">人力費 (RM，如有)</label><input id="wf-labor" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" /></div>
         </div>
         <input type="hidden" id="wf-do-id" />
@@ -1362,10 +1362,29 @@
     // ==========================================
     // TAB 2: 訂單與財務 + 月份賬單累計看板
     // ==========================================
-    function wfFee(w) { return w.noCharge ? 0 : Number(w.charge) || (Number(w.cost) || 0) * markup; }
+    function wfFee(w) { return w.noCharge ? 0 : Number(w.charge) || 0; }
     function wfLabor(w) { return w.noCharge ? 0 : Number(w.labor) || 0; }
 
+    function mergedInfo(w) {
+      const dos = feeDOs(w).map(id => state.savedDOs.find(d => d.id === id)).filter(Boolean);
+      if (dos.length < 2) return '';
+      return `<div class="text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-lg p-2 mb-2">🔗 合併賬單（${dos.length} 張 DO）${dos.map(d => `<div class="font-normal">${escapeHTML(d.ref)} · ${escapeHTML(d.date)} · ${escapeHTML(String(d.deliverTo || '').split('\n')[0])}</div>`).join('')}<div>${dos.length} 張合計收費 RM ${(wfFee(w) + wfLabor(w)).toFixed(2)}｜成本 ${Number(w.cost) ? 'RM ' + Number(w.cost).toFixed(2) : '未填'}</div></div>`;
+    }
+    function renderCostAlert() {
+      let box = document.getElementById('cost-alert');
+      if (!box) {
+        document.getElementById('tab-workflow').insertAdjacentHTML('afterbegin', '<div id="cost-alert" class="mb-4"></div>');
+        box = document.getElementById('cost-alert');
+      }
+      const list = [
+        ...state.workflows.filter(w => !w.noCharge && !Number(w.cost)).map(w => [`openWorkflowModal('${w.id}')`, `${w.cn}${w.month ? ' · ' + w.month : ''}${w.name ? ' · ' + w.name : ''}`]),
+        ...state.savedDOs.filter(d => !feeOf(d.id)).map(d => [`openFeeForDO('${d.id}')`, `DO ${d.ref} · ${d.date} · ${String(d.deliverTo || '').split('\n')[0]}`])
+      ];
+      box.innerHTML = list.length ? `<details open class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm"><summary class="font-bold text-rose-700 cursor-pointer">⚠ 還沒填成本，請留意（${list.length} 筆）</summary>${list.map(([call, text]) => `<div class="flex justify-between gap-3 py-1.5 border-t border-rose-100 mt-1"><span>${escapeHTML(text)}</span><button onclick="${call}" class="text-blue-600 underline shrink-0">填寫</button></div>`).join('')}</details>` : '';
+    }
+
     function renderWorkflows() {
+      renderCostAlert();
       renderSavedDOs();
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
@@ -1450,6 +1469,7 @@
               <div class="text-left lg:text-right">
                 <p class="text-[11px] text-slate-400">成本 RM ${cost.toFixed(2)}</p>
                 <p class="text-lg font-bold text-slate-800">收費 RM ${quote.toFixed(2)}</p>
+                ${mergedInfo(w)}
                 ${w.noCharge ? '<p class="text-xs font-bold text-slate-500">不向客人收費</p>' : ''}
                 ${w.feeNote ? `<p class="text-xs text-slate-500">備註：${escapeHTML(w.feeNote)}</p>` : ''}
                 ${wfLabor(w) ? `<p class="text-xs text-slate-600">人力費 RM ${Number(w.labor).toFixed(2)}｜合計 RM ${(quote + Number(w.labor)).toFixed(2)}</p>` : ''}
@@ -1855,7 +1875,8 @@
               <ul class="text-xs text-slate-700 space-y-1 mb-3">${(d.items || []).map(i => `<li class="flex justify-between gap-2"><span>${escapeHTML(i.desc)} <span class="text-slate-400">${escapeHTML(i.mark)}</span></span><span class="shrink-0 font-semibold">× ${escapeHTML(i.qty)}</span></li>`).join('')}</ul>
               <p class="mb-2"><span class="text-xs font-bold px-2 py-0.5 rounded-full ${!feeOf(d.id) ? 'bg-slate-100 text-slate-600' : feeOf(d.id).billed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${!feeOf(d.id) ? '未填費用' : feeOf(d.id).billed ? '✓ 已收 WePost 賬單' : '未收 WePost 賬單'}</span>${feeOf(d.id)?.noCharge ? ' <span class="text-xs font-bold text-slate-500">不向客人收費</span>' : ''}</p>
               ${feeOf(d.id)?.feeNote ? `<p class="text-xs text-slate-500 mb-2">備註：${escapeHTML(feeOf(d.id).feeNote)}</p>` : ''}
-              ${feeOf(d.id) ? `<p class="text-xs font-bold text-amber-700 mb-2">收費 RM ${(wfFee(feeOf(d.id)) + wfLabor(feeOf(d.id))).toFixed(2)}${feeDOs(feeOf(d.id)).length > 1 ? `（${feeDOs(feeOf(d.id)).length} 張 DO 合併）` : ''}</p>` : ''}
+              ${feeOf(d.id) && feeDOs(feeOf(d.id)).length > 1 ? mergedInfo(feeOf(d.id)) : ''}
+              ${feeOf(d.id) && feeDOs(feeOf(d.id)).length < 2 ? `<p class="text-xs font-bold text-amber-700 mb-2">收費 RM ${(wfFee(feeOf(d.id)) + wfLabor(feeOf(d.id))).toFixed(2)}${feeDOs(feeOf(d.id)).length > 1 ? `（${feeDOs(feeOf(d.id)).length} 張 DO 合併）` : ''}</p>` : ''}
             </div>
             <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
               <button onclick="viewSavedDO('${d.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-lg">檢視/下載</button>
@@ -2279,7 +2300,7 @@
         t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && td.colSpan === 1) td.dataset.label = heads[i]; }));
       });
     }
-    new MutationObserver(labelCells).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(() => { labelCells(); if (document.querySelector('i[data-lucide]')) window.lucide.createIcons(); }).observe(document.body, { childList: true, subtree: true });
 
     // 啟動
     document.getElementById('do-date').value = getTodayFormatted();
