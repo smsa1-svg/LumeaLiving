@@ -1456,7 +1456,9 @@
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">${escapeHTML(w.cn)}</span>
                 ${w.month ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHTML(w.month)}</span>` : ''}
-                <span class="text-sm font-bold text-slate-800">${escapeHTML(w.name)}</span>
+                ${w.billRef ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">INV：${escapeHTML(w.billRef)}</span>` : ''}
+                ${w.tracking ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">物流單號：${escapeHTML(w.tracking)}</span>` : ''}
+                <span class="text-xs font-semibold text-slate-600">${escapeHTML(w.name)}</span>
                 ${w.confirmed
                   ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">客人已確認</span>`
                   : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">待確認</span>`}
@@ -1464,7 +1466,7 @@
                   ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">已收賬單</span>`
                   : `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold">未收賬單</span>`}
               </div>
-              <p class="text-xs text-slate-500">${escapeHTML(w.address || '未填寫地址')} ${w.phone ? `· ${escapeHTML(w.phone)}` : ''}</p>
+              <p class="text-[11px] text-slate-400">${escapeHTML(w.address || '未填寫地址')} ${w.phone ? `· ${escapeHTML(w.phone)}` : ''}</p>
               ${w.items ? `<p class="text-xs text-slate-600">商品：${escapeHTML(w.items)}</p>` : ''}
               <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
                 <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
@@ -1473,8 +1475,6 @@
                 <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                   <input type="checkbox" ${w.billed ? 'checked' : ''} onchange="toggleWfField('${w.id}', 'billed', this.checked)" class="rounded text-blue-500" /> 財務已收到 WePost 賬單
                 </label>
-                ${w.billRef ? `<span class="text-[11px] text-slate-400">INV：${escapeHTML(w.billRef)}</span>` : ''}
-                ${w.tracking ? `<span class="text-[11px] text-slate-400">物流單號：${escapeHTML(w.tracking)}</span>` : ''}
               </div>
             </div>
             <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 bg-slate-50 lg:bg-transparent p-3 lg:p-0 rounded-xl lg:min-w-[230px]">
