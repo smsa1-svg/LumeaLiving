@@ -1733,12 +1733,27 @@
     const feeOf = id => state.workflows.find(w => feeDOs(w).includes(id));
     function toggleDOSelect(id, on) { if (on) selectedDOIds.add(id); else selectedDOIds.delete(id); renderSavedDOs(); }
     function mergeDOFee() { openFeeForDO([...selectedDOIds].join(',')); }
-    function openFeeForDO(doIds) {
+    async function openFeeForDO(doIds) {
       const ids = String(doIds).split(',');
       const dos = state.savedDOs.filter(d => ids.includes(d.id));
       if (!dos.length) return;
-      const linked = [...new Set(dos.map(d => feeOf(d.id)).filter(Boolean))];
-      if (linked.length > 1) return showToast('所選的 DO 已分別填過費用，請先到出貨任務刪掉多餘的記錄', 'error');
+      let linked = [...new Set(dos.map(d => feeOf(d.id)).filter(Boolean))];
+      if (linked.length > 1) {
+        const total = f => Math.round(linked.reduce((n, w) => n + f(w), 0) * 100) / 100;
+        const uniq = k => [...new Set(linked.map(w => w[k]).filter(Boolean))].join(' / ');
+        const merged = { ...linked[0], cn: uniq('cn'), name: uniq('name'), items: uniq('items'), billRef: uniq('billRef'), feeNote: uniq('feeNote'),
+          cost: total(w => Number(w.cost) || 0), charge: total(wfFee), labor: total(wfLabor),
+          noCharge: linked.every(w => w.noCharge), billed: linked.every(w => w.billed),
+          doId: [...new Set([...linked.flatMap(feeDOs), ...dos.map(d => d.id)])].join(',') };
+        if (!confirm(`這些 DO 有 ${linked.length} 筆費用記錄，合併成一筆？\n成本 RM ${merged.cost.toFixed(2)}\n客人收費 RM ${merged.charge.toFixed(2)}\n人力費 RM ${merged.labor.toFixed(2)}`)) return;
+        await cloudSave('wepost_workflows', merged);
+        const extra = linked.slice(1).map(w => w.id);
+        const { error } = await sb.from('wepost_workflows').delete().in('id', extra);
+        if (error) return showToast('刪除舊記錄失敗：' + error.message, 'error');
+        state.workflows = state.workflows.filter(w => !extra.includes(w.id));
+        refreshAllUI();
+        linked = [merged];
+      }
       const set = (f, v) => document.getElementById(f).value = v;
       if (linked[0]) {
         openWorkflowModal(linked[0].id);
