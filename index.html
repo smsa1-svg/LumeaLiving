@@ -335,12 +335,12 @@
 
       <!-- 提醒雙欄區塊 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- 左：今日 / 未來 3 天即將派達提醒 -->
+        <!-- 左：今日 / 未來 7 天即將派達提醒 -->
         <div class="soft-card rounded-2xl overflow-hidden flex flex-col">
           <div class="px-5 py-4 bg-rose-50/70 border-b border-rose-100 flex items-center justify-between">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-              <h3 class="text-sm font-bold text-slate-800">今日 / 未來 3 天即將派達（尚未 POD 簽收）</h3>
+              <h3 class="text-sm font-bold text-slate-800">今日 / 未來 7 天即將派達（尚未 POD 簽收）</h3>
             </div>
             <span id="upcoming-count-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-rose-500 border border-rose-200">0</span>
           </div>
@@ -1133,7 +1133,7 @@
       return `${monthSelect}
         <h2 class="text-sm font-semibold">Delivery Charges — Total RM ${quotes.reduce((n, q) => n + (Number(q.total) || 0), 0).toFixed(2)}</h2>
         <div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-semibold">Delivery Orders (DO)</h2>${monthSelect}</div><div class="bg-white border border-slate-200 rounded-2xl px-4">${dos.map(([d, i]) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div>`;
+        <div class="flex flex-wrap items-center gap-4"><h2 class="text-sm font-semibold">Delivery Orders (DO)</h2>${monthSelect}</div><div class="bg-white border border-slate-200 rounded-2xl px-4">${dos.map(([d, i]) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div>`;
     }
 
     async function showCustomer(out, preview) {
@@ -1300,7 +1300,7 @@
         if (dd) {
           dd.setHours(0, 0, 0, 0);
           const diffDays = Math.round((dd - today) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 3) {
+          if (diffDays <= 7) {
             upcoming.push({ ...item, diffDays });
           }
         } else {
@@ -1339,7 +1339,7 @@
               標記已簽收
             </button>
           </div>`;
-      }).join('') : `<p class="text-center text-xs text-slate-400 py-8">目前沒有今日或未來 3 天內待簽收的派達提醒 🎉</p>`;
+      }).join('') : `<p class="text-center text-xs text-slate-400 py-8">目前沒有今日或未來 7 天內待簽收的派達提醒 🎉</p>`;
 
       const pendEl = document.getElementById('dash-pending-list');
       pendEl.innerHTML = pendingShip.length ? pendingShip.map(it => `
