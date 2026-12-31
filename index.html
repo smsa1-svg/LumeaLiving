@@ -1106,10 +1106,10 @@
       const color = isUpcoming(r) ? '#c2410c;background:#ffedd5' : '#047857;background:#d1fae5';
       return r.deliveryDate ? `<span style="color:${color};padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap">${escapeHTML(r.deliveryDate)}</span>` : '';
     }
-    let custFilter = '', custInv = [];
+    let custFilter = '未派達', custInv = [];
     function setCustFilter(v) { custFilter = v; document.getElementById('cust-stock').innerHTML = custStockHTML(); }
     function custStockHTML() {
-      const buttons = [['', 'All'], ['未到倉', 'Not Arrived'], ['未派達', 'Not Delivered'], ['即將派達', 'Arriving Soon'], ['已派達', 'Delivered']].map(([v, label]) =>
+      const buttons = [['未派達', 'Not Delivered'], ['未到倉', 'Not Arrived'], ['即將派達', 'Arriving Soon'], ['已派達', 'Delivered'], ['', 'All']].map(([v, label]) =>
         `<button onclick="setCustFilter('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${custFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${label} (${custInv.filter(r => matchStage(r, v)).reduce((n, r) => n + (Number(r.qty) || 0), 0)})</button>`).join('');
       const badge = { '未到倉': ['Not Arrived', '#b91c1c;background:#fee2e2'], '在倉': ['In Warehouse', '#1d4ed8;background:#dbeafe'], '已派達': ['Delivered', '#047857;background:#d1fae5'] };
       const rows = custInv.filter(r => matchStage(r, custFilter)).map(r => {
@@ -1119,6 +1119,22 @@
       return `<div class="flex flex-wrap gap-2 mb-2">${buttons}</div><div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${['CHINA JOB DATE', 'SUBANG INBOUND DATE', 'CN', 'SKU', 'PRODUCT NAME', 'QTY', 'STATUS', 'DELIVERY DATE', 'LOCATION', 'POD', 'REMARKS'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
+    let custMonth = '', custQuotes = [];
+    function setCustMonth(v) { custMonth = v; document.getElementById('cust-monthly').innerHTML = custMonthlyHTML(); }
+    function custMonthlyHTML() {
+      const months = [...new Set([...custQuotes.map(q => q.month), ...custDOs.map(d => monthOf(d.date))].filter(Boolean))].sort().reverse();
+      const chosen = custMonth === 'all' || months.includes(custMonth) ? custMonth : months[0] || 'all';
+      const inMonth = m => chosen === 'all' || m === chosen;
+      const quotes = custQuotes.filter(q => inMonth(q.month));
+      const dos = custDOs.map((d, i) => [d, i]).filter(([d]) => inMonth(monthOf(d.date)));
+      const heads = ['CN', 'MONTH', 'ITEMS', 'DELIVERY (RM)', 'LABOUR (RM)', 'TOTAL (RM)'];
+      const rows = quotes.map(q => `<tr>${[q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)].map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6">No records</td></tr>';
+      return `<label class="flex items-center gap-2 text-sm font-semibold">Month <select onchange="setCustMonth(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white">${months.map(m => `<option value="${m}" ${chosen === m ? 'selected' : ''}>${m}</option>`).join('')}<option value="all" ${chosen === 'all' ? 'selected' : ''}>All months</option></select></label>
+        <h2 class="text-sm font-semibold">Delivery Charges — Total RM ${quotes.reduce((n, q) => n + (Number(q.total) || 0), 0).toFixed(2)}</h2>
+        <div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${dos.map(([d, i]) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div>`;
+    }
+
     async function showCustomer(out, preview) {
       if (!preview) { document.querySelector('header')?.remove(); document.querySelector('main')?.remove(); }
       const { data, error } = await sb.rpc('wepost_customer_view');
@@ -1126,8 +1142,7 @@
       const table = (heads, rows) => `<div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">暫無記錄</td></tr>`}</tbody></table></div>`;
       gate(`<div class="max-w-7xl mx-auto space-y-4"><div class="flex justify-between"><h1 class="font-bold">Stock &amp; Charges</h1>${out}</div>
         <h2 class="text-sm font-semibold">Stock</h2><div id="cust-stock">${(custInv = data.inventory, custStockHTML())}</div>
-        ${data.quotes.length ? `<h2 class="text-sm font-semibold">Delivery Charges</h2>${table(['CN', 'MONTH', 'ITEMS', 'DELIVERY (RM)', 'LABOUR (RM)', 'TOTAL (RM)'], data.quotes.map(q => [q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)]))}` : ''}
-        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${(custDOs = data.dos || []).map((d, i) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div></div>`);
+        <div id="cust-monthly" class="space-y-4">${(custQuotes = data.quotes, custDOs = data.dos || [], custMonthlyHTML())}</div></div>`);
     }
 
     async function saveMarkup(v) {
@@ -1160,6 +1175,7 @@
     }
 
     async function cloudSave(colName, item) {
+      item = { ...state[COLS[colName]].find(x => x.id === item.id), ...item };
       const { error } = await sb.from(colName).upsert({ id: item.id, data: item });
       if (error) { showToast('儲存失敗：' + error.message, 'error'); throw error; }
       const list = state[COLS[colName]], i = list.findIndex(x => x.id === item.id);
@@ -1395,12 +1411,34 @@
       box.innerHTML = list.length ? `<details open class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm"><summary class="font-bold text-rose-700 cursor-pointer">⚠ 還沒填成本，請留意（${list.length} 筆）</summary>${list.map(([call, text]) => `<div class="flex justify-between gap-3 py-1.5 border-t border-rose-100 mt-1"><span>${escapeHTML(text)}</span><button onclick="${call}" class="text-blue-600 underline shrink-0">填寫</button></div>`).join('')}</details>` : '';
     }
 
+    let showClosed = false;
+    const monthClosed = m => { const l = state.workflows.filter(w => w.month === m); return l.length > 0 && l.every(w => w.closed); };
+    function toggleShowClosed() { showClosed = !showClosed; renderWorkflows(); }
+    async function closeMonth(m, on) {
+      const list = state.workflows.filter(w => w.month === m);
+      const waiting = list.filter(w => !w.billed).length;
+      if (on && !confirm(`把 ${m} 標記為已完成出賬並隱藏？${waiting ? `\n注意：還有 ${waiting} 筆未收 WePost 賬單！` : ''}`)) return renderWorkflows();
+      const updated = list.map(w => ({ ...w, closed: on }));
+      const { error } = await sb.from('wepost_workflows').upsert(updated.map(w => ({ id: w.id, data: w })));
+      if (error) { showToast('儲存失敗：' + error.message, 'error'); return renderWorkflows(); }
+      state.workflows = state.workflows.map(w => updated.find(u => u.id === w.id) || w);
+      renderWorkflows();
+    }
+
     function renderWorkflows() {
       renderCostAlert();
       renderSavedDOs();
       const monthSelect = document.getElementById('wf-month-filter');
       const prevMonth = monthSelect.value || 'all';
-      const months = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
+      const allMonths = [...new Set(state.workflows.map(w => w.month).filter(Boolean))].sort().reverse();
+      const months = allMonths.filter(m => showClosed || !monthClosed(m));
+      let closedBar = document.getElementById('closed-bar');
+      if (!closedBar) {
+        document.getElementById('monthly-summary-cards').insertAdjacentHTML('beforebegin', '<div id="closed-bar" class="mb-2"></div>');
+        closedBar = document.getElementById('closed-bar');
+      }
+      const closedCount = allMonths.filter(monthClosed).length;
+      closedBar.innerHTML = closedCount ? `<button onclick="toggleShowClosed()" class="text-xs text-blue-600 underline">${showClosed ? '隱藏' : '顯示'}已完成出賬的月份（${closedCount}）</button>` : '';
       monthSelect.innerHTML = `<option value="all">全部月份 (All Months)</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
       monthSelect.value = months.includes(prevMonth) ? prevMonth : 'all';
 
@@ -1428,6 +1466,7 @@
               <div class="flex justify-between"><span>WePost 成本總計</span><span class="font-semibold text-slate-700">RM ${costSum.toFixed(2)}</span></div>
               <div class="flex justify-between"><span>向客收費總計（含人力）</span><span class="font-bold text-blue-600">RM ${quoteSum.toFixed(2)}</span></div>
               <div class="flex justify-between"><span>預估毛利</span><span class="font-semibold text-emerald-600">RM ${(quoteSum - costSum).toFixed(2)}</span></div>
+              <label onclick="event.stopPropagation()" class="flex items-center gap-2 pt-2 font-semibold text-slate-600 cursor-pointer"><input type="checkbox" ${monthClosed(m) ? 'checked' : ''} onchange="closeMonth('${m}', this.checked)"> 本月已完成出賬（隱藏）</label>
             </div>
           </div>`;
       }).join('') : `<p class="text-xs text-slate-400 col-span-full">尚無月份賬單資料</p>`;
@@ -1438,6 +1477,7 @@
 
       const list = state.workflows.filter(w => {
         if (mFilter !== 'all' && w.month !== mFilter) return false;
+        if (!showClosed && !q && w.closed) return false;
         if (filter === 'unconfirmed' && w.confirmed) return false;
         if (filter === 'confirmed' && !w.confirmed) return false;
         if (filter === 'unbilled' && w.billed) return false;
@@ -1875,15 +1915,34 @@
       return true;
     }
     function setBillFilter(v) { billFilter = v; selectedDOIds.clear(); renderSavedDOs(); }
+    let doMonthFilter = '';
+    function monthOf(date) {
+      const a = String(date || '').match(/^(\d{4})\D(\d{1,2})/), b = String(date || '').match(/^\d{1,2}\D(\d{1,2})\D(\d{4})/);
+      return a ? `${a[1]}-${a[2].padStart(2, '0')}` : b ? `${b[2]}-${b[1].padStart(2, '0')}` : '';
+    }
+    function setDoMonth(v) { doMonthFilter = v; selectedDOIds.clear(); renderSavedDOs(); }
+    function addMonthHeadings(grid) {
+      const monthFor = el => {
+        const card = el.matches('[data-do]') ? el : el.querySelector('[data-do]');
+        return card ? monthOf(state.savedDOs.find(d => d.id === card.dataset.do)?.date) : null;
+      };
+      const blocks = [...grid.children].map(el => [monthFor(el), el]).filter(([m]) => m !== null).sort((x, y) => y[0].localeCompare(x[0]));
+      let last = null;
+      blocks.forEach(([m, el]) => {
+        if (m !== last) { grid.insertAdjacentHTML('beforeend', `<h3 class="col-span-full text-sm font-bold text-slate-700 border-b border-slate-200 pb-1 mt-2">${m || '未填日期'}</h3>`); last = m; }
+        grid.appendChild(el);
+      });
+    }
     function renderSavedDOs() {
       renderDocsDOs();
       const q = (document.getElementById('saved-do-search').value || '').toLowerCase();
-      const filtered = state.savedDOs.filter(d => matchBill(d, billFilter)).filter(d => !q || `${d.ref} ${d.date} ${d.deliverTo} ${(d.items || []).map(i => i.desc + ' ' + i.mark).join(' ')}`.toLowerCase().includes(q));
+      const filtered = state.savedDOs.filter(d => !doMonthFilter || monthOf(d.date) === doMonthFilter).filter(d => matchBill(d, billFilter)).filter(d => !q || `${d.ref} ${d.date} ${d.deliverTo} ${(d.items || []).map(i => i.desc + ' ' + i.mark).join(' ')}`.toLowerCase().includes(q));
       const grid = document.getElementById('saved-dos-grid');
       selectedDOIds = new Set([...selectedDOIds].filter(id => state.savedDOs.some(d => d.id === id)));
       if (!document.getElementById('do-merge-bar')) grid.insertAdjacentHTML('beforebegin', '<div id="do-merge-bar" class="my-3"></div>');
       if (!document.getElementById('do-bill-bar')) grid.insertAdjacentHTML('beforebegin', '<div id="do-bill-bar" class="flex flex-wrap gap-2 my-3"></div>');
       document.getElementById('do-bill-bar').innerHTML = [['', '全部'], ['unbilled', '⚠ 未收賬單'], ['nofee', '未填費用'], ['free', '不向客人收費']].map(([v, label]) => `<button onclick="setBillFilter('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${billFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${label} (${state.savedDOs.filter(d => matchBill(d, v)).length})</button>`).join('');
+      document.getElementById('do-bill-bar').insertAdjacentHTML('afterbegin', `<select onchange="setDoMonth(this.value)" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white"><option value="">全部月份</option>${[...new Set(state.savedDOs.map(d => monthOf(d.date)).filter(Boolean))].sort().reverse().map(m => `<option value="${m}" ${doMonthFilter === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`);
       document.getElementById('do-merge-bar').innerHTML = selectedDOIds.size ? `<button onclick="mergeDOFee()" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold">已選 ${selectedDOIds.size} 張｜合併填費用</button>` : '';
       grid.innerHTML = filtered.length ? filtered.map(d => {
         const total = (d.items || []).reduce((s, i) => s + (parseInt(i.qty) || 0), 0);
@@ -1913,6 +1972,7 @@
           </div>`;
       }).join('') : `<div class="col-span-full soft-card rounded-2xl p-10 text-center text-slate-400 text-sm">尚無已保存的 DO 記錄</div>`;
       groupMergedCards(grid);
+      addMonthHeadings(grid);
     }
 
     function viewSavedDO(id) {
@@ -1976,7 +2036,7 @@
     // ==========================================
     // TAB 5: 庫存記錄表 & 文件附件中心
     // ==========================================
-    let stageFilter = '';
+    let stageFilter = '未派達';
     function stockStage(r) {
       const passed = v => { const d = parseDMYDate(v); return d && d <= new Date(); };
       if (passed(r.deliveryDate)) return '已派達';
@@ -1989,7 +2049,7 @@
         document.getElementById('inv-tbody').closest('table').parentElement.insertAdjacentHTML('beforebegin', '<div id="stage-bar" class="flex flex-wrap gap-2 p-3"></div>');
         bar = document.getElementById('stage-bar');
       }
-      bar.innerHTML = ['', '未到倉', '在倉', '即將派達', '已派達'].map(v => {
+      bar.innerHTML = ['未派達', '未到倉', '在倉', '即將派達', '已派達', ''].map(v => {
         const qty = state.inventory.filter(r => matchStage(r, v)).reduce((n, r) => n + (Number(r.qty) || 0), 0);
         return `<button onclick="setStage('${v}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl border ${stageFilter === v ? 'bg-blue-500 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-200'}">${v || '全部'} (${qty})</button>`;
       }).join('');
@@ -2298,6 +2358,7 @@
 
     // 暴露給 inline onclick 使用
     Object.assign(window, {
+      toggleShowClosed, closeMonth, setDoMonth, setCustMonth,
       setBillFilter,
       toggleDOSelect, mergeDOFee, goBack,
       setCustFilter,
