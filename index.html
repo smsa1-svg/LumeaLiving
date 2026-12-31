@@ -1126,13 +1126,14 @@
       const chosen = custMonth === 'all' || months.includes(custMonth) ? custMonth : months[0] || 'all';
       const inMonth = m => chosen === 'all' || m === chosen;
       const quotes = custQuotes.filter(q => inMonth(q.month));
-      const dos = custDOs.map((d, i) => [d, i]).filter(([d]) => inMonth(monthOf(d.date)));
+      const dos = custDOs.map((d, i) => [d, i]).filter(([d]) => inMonth(monthOf(d.date))).sort((x, y) => String(y[0].date).localeCompare(String(x[0].date)));
       const heads = ['CN', 'MONTH', 'ITEMS', 'DELIVERY (RM)', 'LABOUR (RM)', 'TOTAL (RM)'];
       const rows = quotes.map(q => `<tr>${[q.cn, q.month, q.items, Number(q.fee).toFixed(2), Number(q.labor).toFixed(2), Number(q.total).toFixed(2)].map(c => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6">No records</td></tr>';
-      return `<label class="flex items-center gap-2 text-sm font-semibold">Month <select onchange="setCustMonth(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white">${months.map(m => `<option value="${m}" ${chosen === m ? 'selected' : ''}>${m}</option>`).join('')}<option value="all" ${chosen === 'all' ? 'selected' : ''}>All months</option></select></label>
+      const monthSelect = `<label class="flex items-center gap-2 text-sm font-semibold">Month <select onchange="setCustMonth(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white">${months.map(m => `<option value="${m}" ${chosen === m ? 'selected' : ''}>${m}</option>`).join('')}<option value="all" ${chosen === 'all' ? 'selected' : ''}>All months</option></select></label>`;
+      return `${monthSelect}
         <h2 class="text-sm font-semibold">Delivery Charges — Total RM ${quotes.reduce((n, q) => n + (Number(q.total) || 0), 0).toFixed(2)}</h2>
         <div class="overflow-x-auto bg-white border border-slate-200 rounded-2xl"><table class="inv-table w-full text-left"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-        <h2 class="text-sm font-semibold">Delivery Orders (DO)</h2><div class="bg-white border border-slate-200 rounded-2xl px-4">${dos.map(([d, i]) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div>`;
+        <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-semibold">Delivery Orders (DO)</h2>${monthSelect}</div><div class="bg-white border border-slate-200 rounded-2xl px-4">${dos.map(([d, i]) => `<div class="flex justify-between gap-2 py-2 border-b border-slate-100 text-sm"><span>${escapeHTML(d.ref)} · ${escapeHTML(d.date)}</span><span class="shrink-0 space-x-3">${d.signed ? `<button onclick="openSigned('${d.id}')" class="text-emerald-700 underline">Signed copy</button>` : ''}<button onclick="viewCustomerDO(${i})" class="text-blue-600 underline">View</button></span></div>`).join('') || '<p class="py-3 text-sm">No records</p>'}</div>`;
     }
 
     async function showCustomer(out, preview) {
